@@ -211,3 +211,21 @@
 #tblExcel {
     display: none;
 }
+
+/* ------------------------------------------------------------------
+ * A15：滚动加载
+ *   tr.sheet_spacer 是 tbody 末尾的"占位行"（只用来撑出滚动条长度，
+ *   里面没有任何内容/边框/背景），高度由 Sheet.SetBottomSpacer() 直接写内联样式。
+ * ------------------------------------------------------------------ */
+tr.sheet_spacer td {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+#loadProgress {
+    font-size: 12px;
+    color: #555;
+    padding-left: 8px;
+    white-space: nowrap;
+}

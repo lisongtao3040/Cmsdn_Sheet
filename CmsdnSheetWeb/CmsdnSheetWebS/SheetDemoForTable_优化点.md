@@ -2,7 +2,8 @@
 
 > 配套文档：`SheetDemoForTable_调用说明.md`（调用方式 / 参数 / 接口契约 / 已知坑）
 > 代码基准：`SheetDemoForTable.html/.js`、`Cmsdn_Sheet.js`、`TableInfo.js`、`Common.js`、`SheetDemoForTable.css`、`Cmsdn_Sheet.css`
-> 本文行号均指本目录下同名文件的当前版本，改动前请再核对一次。
+> 代码位置尽量用 **函数名 / 方法名 / 按钮 id** 定位（行号会随改动漂移，A 类条目已全部换成名字）；
+> 个别仍写行号的地方是历史记录，改动前请再核对一次。
 
 ---
 
@@ -34,6 +35,7 @@
 | A12 | P1 | 安全/体验 | `WebMethod` 把服务端 `responseText` 弹窗；每次调用都改全局 `ajaxSetup` —— **已修** |
 | A13 | P1 | 正确性 | `tdMouseUp` 把列号赋给了 `endR`，拖选结束位置错误 —— **已修** |
 | A14 | P2 | 正确性 | `Sheet.SetAttr` 键名写死、`SetStyle` 无判空 —— **已修** |
+| A15 | P1 | 体验/性能 | 分页式浏览（点【后页】才换页、整表重画）→ 改为**滚动加载**：滚到占位区自动追加下一批 —— **已修** |
 | B1 | P1 | 性能 | 每个单元格绑 8 个事件（160k listeners 量级），大页卡顿主因 |
 | B2 | P1 | 性能/体验 | 每个 `td` 都是 `tabindex="1"`，焦点顺序表爆炸 |
 | B3 | P1 | 性能 | `async:false` 同步 AJAX + 固定 500ms 假 loading |
@@ -79,7 +81,7 @@
 
 **现象**：`SheetDemoForTable.js` 被 `AutoMackJava*.html`、`AutoMakeJavaCodeMenu.html` 等页面顺带引用了同一个脚本（这些页面并不需要这张表的 UI）。脚本顶层直接执行 `MainParamInit()`，此时没有 `?guid=`、`opener` 也可能是 `null`，于是抛 `TypeError`，把引用页面的后续脚本一起打断。
 
-**根因**：`SheetDemoForTable.js:48-65`
+**根因**：`SheetDemoForTable.js` 顶层无条件执行的 `MainParamInit()` / 参数读取（A1 修复前）
 
 ```js
 var guid = GetQueryString("guid");                          // 无 guid → ""
@@ -144,7 +146,7 @@ $(document).ready(function () {
 
 **现象**：点【更新】后 loading 一直不消失，控制台只有一条 `Uncaught`。只要当前页涉及 `date / datetime2 / smallint / bigint / money / time / uniqueidentifier` 等未覆盖类型的列，校验就会抛错。
 
-**根因**：`SheetDemoForTable.js:654-690` 的 `validateValue` 缺少类型分支且默认路径抛错；`UpdateData`（`:310-409`）没有 `try/finally`，异常从 `setTimeout` 回调冒出去后 `HideLoading()` 永远不会执行。
+**根因**：`SheetDemoForTable.js` 的 `validateValue`（A2 修复前）缺少类型分支且默认路径抛错；`UpdateData()` 没有 `try/finally`，异常从 `setTimeout` 回调冒出去后 `HideLoading()` 永远不会执行。
 
 **建议改法**
 
@@ -221,7 +223,7 @@ function UpdateData(NoAlert) {
 1. 父页按“对象”方式传 `G_FixWhere: { status: "1" }` → 完全不过滤，且**无任何提示**；
 2. 页签 A 上带的固定条件，切到页签 B 后仍然生效（或该带的不带）。
 
-**根因**：`SheetDemoForTable.js:700-702` 只用下标访问 `G_FixWhere[i].name / .value`，对象形态取到 `undefined`；`:128-167` 的页签切换只重设按钮与标题，没有重置/重设 `G_FixWhere`。
+**根因**：`SheetDemoForTable.js` 的 `BindData()`（A3 修复前）只用下标访问 `G_FixWhere[i].name / .value`，对象形态取到 `undefined`；`SheetInit()` 里的页签切换只重设按钮与标题，没有重置/重设 `G_FixWhere`。
 
 **建议改法**
 
@@ -283,7 +285,7 @@ for (let i = 0; i <= G_FixWhere.length - 1; i++) {
 
 **现象**：翻一页、筛一次，DOM 里就多一个 `<colgroup>`；翻 50 页后 `#sheetTable` 下挂着 50+ 个。视觉上通常看不出（浏览器只认第一个），但节点数、样式计算、内存都在涨。
 
-**根因**：`Cmsdn_Sheet.js:825-842` — 只移除了 `<thead>`，随后新建 `colgroup` 直接 append，旧 `colgroup` 从未移除。
+**根因**：`Cmsdn_Sheet.js` 的 `renderHeader()` — 只移除了 `<thead>`，随后新建 `colgroup` 直接 append，旧 `colgroup` 从未移除。
 
 **建议改法**
 
@@ -326,7 +328,7 @@ const colgroup = document.createElement('colgroup');   // 后面照旧建新的
 - 翻过几页后按一次 `Delete`，会执行多次；按 `Ctrl+C` 复制多次、弹多次提示；
 - 页面停留越久越卡，Memory 快照里 `Sheet` 实例与 `Cell` 数量成倍增长。
 
-**根因**：`Cmsdn_Sheet.js` 构造器末尾的 `$(document).keydown(this.CellKeySousa)`（原 `:690`，A4 修复后行号顺延）位于 **constructor 内部**，而 `BindData` 每次都会 `new Sheet(...)`（`SheetDemoForTable.js:741`），于是每取一次数据就往 `document` 上叠加一个闭包，每个闭包还攥着**旧实例**的全部 `cells`（几万个 Cell 对象）→ 内存泄漏。
+**根因**：`Cmsdn_Sheet.js` 构造器末尾的 `$(document).keydown(this.CellKeySousa)`（A5 修复前）位于 **constructor 内部**，而 `BindData()` 每次都会 `new Sheet(...)`，于是每取一次数据就往 `document` 上叠加一个闭包，每个闭包还攥着**旧实例**的全部 `cells`（几万个 Cell 对象）→ 内存泄漏。
 
 **建议改法**（任选，推荐第 1 种）
 
@@ -390,7 +392,7 @@ Sheet._keydownBound = false; // 模块级：只绑一次的标记
 
 ### A6 `renderMs` 每次重复绑定 `mouseleave`
 
-**根因**：`Cmsdn_Sheet.js:1069`（A4/A5 修复后行号顺延，现位于 `renderMs()` 开头 `:1100` 附近）— `#sheetTable` 这个 table 元素长期存在（只替换 thead/tbody），因此每次 `renderMs()` 都会再挂一个 handler。
+**根因**：`Cmsdn_Sheet.js` 的 `renderMs()`（A6 修复前）里的 `$(this.HtmlSheetTable).mouseleave(this.tbodyMouseleave)` — `#sheetTable` 这个 table 元素长期存在（只替换 thead/tbody），因此每次 `renderMs()` 都会再挂一个 handler。
 
 **建议改法**：与 A5 同法（模块级绑一次或绑定前 `off`），或改绑到 tbody 上随 tbody 一起销毁。
 
@@ -665,6 +667,55 @@ SetStyle(row, col, name, value) {
 **验收**：调用 `sheet.SetStyle(1,1,"color","red")` 不报错，且（配合 A8 修复后）单元格真的变红。
 
 **已修（当前代码）**：两个方法都先 `const cell = this.Cells(row, col);`，单元格不存在时只记一条日志、直接返回（不再 TypeError）；`SetAttr` 写 `cell.attrs[name]`（不再是写死键名的 `["attr"] = { attr: { ["name"]: value } }`），`SetStyle` 写 `cell.styles[name]`（`Cell` 里就是 `styles` 字段）。`SetStyle` 还会立刻用 A8 的白名单把样式应用到已渲染的 `td` 上，下次 `render` 时 `CreateTdEle()` 也会按 `cell.styles` 回填。静态用例 **S24**。
+
+### A15 分页式浏览 → 滚动加载（像 Google 表格那样"滑到哪儿数据跟到哪儿"）
+
+**现象**：`G_pageSize` 默认 30，要看后面的数据只能点【后页】，而且每翻一页整张表重画一次
+（`tbody` 全删重建）—— 滚动位置、只改了一半的格子都会被打断。
+
+**根因**：`SheetDemoForTable.js` 的 `BindData()` 一次只取一页
+（`GetTableInfoAndData{pageNumber,pageSize}`），`new Sheet(pageSize + 1, …)` 之后
+`Sheet.renderMs()` 把 `rowCount` 行全部画成 DOM；页与页之间没有任何"预取"。
+
+**改法（三层）**
+
+1. `Cmsdn_Sheet.js`
+   - `renderMs()` 的循环体抽成 `RenderRow(r, isBlankRow)`，"全量重画"和"追加一批"共用一份渲染逻辑；
+     `RenderRow()` 顺手把末尾空白行记到 `blankRowElem`（追加前要摘掉它，否则中间多一行空白、首行重复）；
+   - `AppendRows(rowsData)`：`data_source.push` → 填 `Cell`（用户改过的格子不覆盖）→ 清掉 `base` 之后的 DOM 行
+     （空白行 / 【追加100空白行】临时加的空行）→ `RenderRow` 逐个重画 → 补 1 行空白行 → 收占位高度；
+   - `GetRowHeight()`：按已渲染行实测行高（一行都没有时 30px 兜底，结果缓存）；
+   - `SetBottomSpacer(restRows)`：按"剩余行数 × 行高"撑出一段高度（上限 `Sheet.MAX_SPACER_HEIGHT`）；
+   - `RemainRows()`：剩余行数 = 全表行数 − 网格起点之前的行数 − 已加载行数
+     （`firstRowNumber` 由 `BindData()` 按起始页算好）。从第 1 页进来时退化成"总数 − 已加载"，
+     从第 N 页进来时不会因为前面那 (N−1)×每页条数 行而把占位条算长；
+   - `renderMs()` 只画"已加载行 + 1 行空白行"，剩下的长度交给底部占位行。
+2. `SheetDemoForTable.js`
+   - `BindData()`：`sheet.totalRowCount = msCount`、`sheet.firstRowNumber = (pageNumber−1)×每页条数+1`、
+     `G_nextPage = pageNumber + 1`、条件快照 `G_lastWhereObjs = whereObjs.slice()`；
+   - `loadMoreRows()`：用同一套参数（`pageSize=G_pageSize`、`whereObjs=G_lastWhereObjs`、`sortStr=#hidSort`）
+     取下一页 → `sheet.AppendRows()`；`G_loadMoreRunning` 防重入、连续 3 次失败自动停手；
+   - `checkScrollLoad()`：占位行 `getBoundingClientRect().top <= 视口高 + 400` 就加载；
+     只认"还挂在 `document` 上"的占位行（切页签/重画期间旧实例的 rect 全是 0，会被误判成滚到底）；
+   - `bindScrollLoad()`：`$(window).on('scroll.sheetLoad', …)` + `resize.sheetLoad`，只绑一次。
+3. `SheetDemoForTable.html/.css`：分页区加 `#loadProgress`（"已加载 x / 共 y 行（继续向下滚动自动加载）"）、
+   `tr.sheet_spacer` 的样式（占位行不显示边框/背景）。
+
+**开关**：`MainParam[i].G_scrollLoad = false` 回到原来的"点【后页】才换页"（默认 `true`）。
+
+**验收**
+
+- 30 条/页、全表 1000 行时打开页面：滚动条长度约等于"1000 行"（不是 30 行）；
+- 往下滚，行数自动 30 → 60 → 90 递增，表头与已显示行不被重建，改过的格子仍在；
+- 滚到最后一批后占位行消失（滚动条缩回真实长度），`#loadProgress` 变成"已加载全部 N 行"；
+- 中途改筛选条件再查询：追加出来的行与第 1 页属于同一结果集（条件走快照 `G_lastWhereObjs`）；
+- 用【后页】先跳到第 N 页再往下滚：占位高度不会多出 (N−1)×每页条数 行，
+  `#loadProgress` 也从"第 N 页第一行"的行号开始数（`Sheet.RemainRows()` / `firstRowNumber`）。
+
+**已修（当前代码）**：静态用例 **S28**（`RenderRow`/`AppendRows`/`SetBottomSpacer` + `renderMs` 复用）、
+**S29**（`G_scrollLoad` / 条件快照 / `loadMoreRows` / `checkScrollLoad` / `bindScrollLoad`）。
+顺带修掉两个会被"追加"放大的坑：`#btnDelAllRowsThisPage` 会把末尾空白行拼成"空主键"删除条件
+（现在先过滤掉空 keyObj）、`OutputExcel()` 导出的是 `sheet.data_source`（已加载的全部行）而不是只有第一批。
 
 ---
 

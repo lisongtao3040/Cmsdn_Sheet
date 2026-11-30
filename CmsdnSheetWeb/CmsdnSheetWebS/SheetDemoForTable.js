@@ -11,6 +11,25 @@ var G_DataSourceServ = "";
 var G_pageSize = 30;
 var G_FixWhere = [];
 
+/* ------------------------------------------------------------------
+ * A15：滚动加载（无限滚动）开关与运行状态
+ *   G_scrollLoad    —— true：滚到占位区就去取下一批（Google 表格的体验）；
+ *                      false：保持原来的"点【后页】才换页"。
+ *                      父页可以在 MainParam 里传 G_scrollLoad:false 关掉。
+ *   G_nextPage      —— 下一次要追加的页号（BindData() 里按"起始页 + 1"重置）；
+ *   G_lastWhereObjs —— 上一次查询条件的快照：追加时用同一份条件，否则"滚出来的行"
+ *                      和屏幕上第 1 页不是同一个结果集（中途改过筛选框也不会串）；
+ *   G_loadMoreRunning / G_loadMoreFail —— 防重入 + 连续失败计数（3 次就停，避免刷屏）。
+ * ------------------------------------------------------------------ */
+var G_scrollLoad = true;
+var G_nextPage = 1;
+var G_lastWhereObjs = [];
+var G_loadMoreRunning = false;
+var G_loadMoreFail = 0;
+var G_fillLoop = 0;
+var G_scrollBound = false;
+var SCROLL_LOAD_THRESHOLD = 400;   // 占位区进入视野下方 400px 内就开始加载
+
 
 var G_o_columns = {};
 
@@ -87,6 +106,8 @@ function MainParamInit() {
         G_SHOW_COLS = Array.isArray(p.G_SHOW_COLS) ? p.G_SHOW_COLS : [];
         G_o_columns = (p.G_o_columns && typeof p.G_o_columns === "object" && !Array.isArray(p.G_o_columns)) ? p.G_o_columns : {};
         G_FixWhere = normalizeFixWhere(p.G_FixWhere);   // A3：数组 / 对象两种形态都归一化
+        // A15：滚动加载默认开启，父页显式传 G_scrollLoad:false 可回到"点【后页】才换页"
+        G_scrollLoad = (p.G_scrollLoad === undefined) ? true : !!p.G_scrollLoad;
     }
 }
 
@@ -258,6 +279,8 @@ function SheetInit() {
                 // A3：固定条件必须按"当前页签"重新设置（旧代码只在初始化时取第 0 个页签，
                 //     切到页签 B 还在用 A 的条件）；对象形态 { 列名: 值 } 在这里一并归一化成数组
                 G_FixWhere = normalizeFixWhere(MainParam[i].G_FixWhere);
+                // A15：每个页签自己的滚动加载开关（缺省 = 开）
+                G_scrollLoad = (MainParam[i].G_scrollLoad === undefined) ? true : !!MainParam[i].G_scrollLoad;
                 // A1：G_o_columns 必须是对象，否则后面 sheet.o_columns[列名] 取属性会抛 TypeError
                 G_o_columns = (MainParam[i].G_o_columns && typeof MainParam[i].G_o_columns === "object" && !Array.isArray(MainParam[i].G_o_columns)) ? MainParam[i].G_o_columns : {};
                 if (MainParam[i].btnMakeKariPlan != undefined) {
@@ -325,6 +348,10 @@ function SheetInit() {
 
                 var r = rs[jj];
 
+                // A15：末尾那行空白行不属于数据（data_source 之外），没有主键值，
+                //      拿它去拼 keyObj 会得到"主键为空"的删除条件
+                if (r > (sheet.data_source || []).length) continue;
+
                 var keyObj = {};
                 var valueObj = {};
 
@@ -377,6 +404,15 @@ function SheetInit() {
 
 
             }
+
+            // A15：末尾那行空白行没有主键值（滚动加载时 rowCount 会随数据增长），
+            //      空 keyObj 会被服务端当成"没有条件" —— 这里直接剔掉。
+            keyObjs = keyObjs.filter(function (k) {
+                for (var kk in k) {
+                    if (Object.prototype.hasOwnProperty.call(k, kk) && k[kk] != null && k[kk] !== "") return true;
+                }
+                return false;
+            });
 
             var fff =
                 WebMethod("WebService_MsSqlserver"
@@ -588,12 +624,17 @@ function SheetInit() {
         arrRs.push("</tr>");
 
 
+        // A15：滚动加载后网格里可能已经接着加载了好几批数据（sheet.data_source 才是
+        //      "当前网格上真正存在的行"），所以导出以它为准；没有滚动加载时它和
+        //      arrTableData 是同一份（BindData 里就是赋的这个数组）。
+        var dataRows = (sheet && sheet.data_source && sheet.data_source.length) ? sheet.data_source : arrTableData;
+
         // 数据行（列索引与表头完全一致）
-        for (let r = 1; r <= arrTableData.length; r++) {
+        for (let r = 1; r <= dataRows.length; r++) {
             arrRs.push("<tr>");
             for (let k = 0; k <= colIdx.length - 1; k++) {
                 let columnName = arrTableInfo[colIdx[k]].ColumnName;
-                let val = arrTableData[r - 1]["" + columnName + ""];
+                let val = dataRows[r - 1]["" + columnName + ""];
                 arrRs.push("<td>");
                 arrRs.push(val == null ? "" : val);
                 arrRs.push("</td>");
@@ -601,12 +642,12 @@ function SheetInit() {
             arrRs.push("</tr>");
         }
 
-        // A10：导出内容 = 当前网格里显示的这一页。想要"全量导出"，
-        //   把每页条数切到 0（全部）再导，而不是拿当前页假装全量。
+        // A10/A15：导出内容 = 网格上"已经加载出来的行"。滚动加载没滚到底时只导出了一部分，
+        //   想要全量导出：把每页条数切到 0（全部），或一直滚到底再导。
         var totalCnt = Number(msCount);
-        if (!isNaN(totalCnt) && arrTableData.length < totalCnt) {
-            logToScreen("[导出] 仅当前页 " + arrTableData.length + " / 全表 " + totalCnt + " 行；"
-                + "如需全量导出，请把每页条数切到 0（全部）后再导出");
+        if (!isNaN(totalCnt) && dataRows.length < totalCnt) {
+            logToScreen("[导出] 已加载 " + dataRows.length + " / 全表 " + totalCnt + " 行；"
+                + "如需全量导出，请滚动加载到底，或把每页条数切到 0（全部）后再导出");
         }
 
 
@@ -939,6 +980,10 @@ function SheetInit() {
             whereObjs.push([fixWhere.name, fixWhere.value]);
         }
 
+        // A15：留存本次查询条件 —— 滚动追加时必须用同一份条件，否则"后面滚出来的行"
+        //      会和第 1 页不是同一个结果集（例如中途改过筛选框但没有重新查询）。
+        G_lastWhereObjs = whereObjs.slice();
+
 
         var arrTableInfoAndData;
 
@@ -961,6 +1006,11 @@ function SheetInit() {
         $("#allPages").text(allPageCount);
         $("#page_number").val(pageNumber);
 
+        // A15：滚动加载的起跑线 —— 从"本次起始页的下一页"开始往后追加
+        G_nextPage = pageNumber + 1;
+        G_loadMoreFail = 0;
+        G_fillLoop = 0;
+
         if (arrTableData.length == 0 && pageNumber > 1) {
             BindData(1, oldPageSize, onlyMs);
             return;
@@ -977,6 +1027,11 @@ function SheetInit() {
 
         // 使用示例
         sheet = new Sheet(pageSize + 1, columnCount); // 创建一个包含5行的 Sheet 对象
+        // A15：全表行数（Table2 的 cnt）—— renderMs() 用它算出底部占位行要撑多高
+        sheet.totalRowCount = msCount;
+        // A15：网格第一行在整个结果集里的行号（第 1 页 = 1）。从第 N 页进来时，
+        //      前面的行不在网格里，算"还剩多少行"要扣掉 —— 见 Sheet.RemainRows()
+        sheet.firstRowNumber = (oldPageSize > 0) ? (pageNumber - 1) * oldPageSize + 1 : 1;
 
         if (G_SHOW_COLS.length > 0) {
             sheet.ShowColumns = G_SHOW_COLS;
@@ -1074,7 +1129,153 @@ function SheetInit() {
 
         }
 
+        // A15：进度文字（已加载 x / 共 y 行）—— 所有走 BindData() 的入口（翻页/筛选/排序/
+        //      清条件/更新后重载/页签切换）都会顺带刷新，不用在每处调用点各加一行。
+        updateLoadProgress();
+
         return sheet;
+    }
+
+    /* ==================================================================
+     * A15：滚动加载（无限滚动）
+     *   —— 不再"点【后页】才换一页"：滚动条往下拖，下一批数据自动接在后面，
+     *      表头不重画、已经改过的格子也不会被冲掉（AppendRows 只追新行）。
+     *
+     *   服务端仍然一次给一页（GetTableInfoAndData 的 pageNumber/pageSize），
+     *   所以"滚动加载" = 连续追加第 2 页、第 3 页…；还没加载的行用 tbody 末尾的
+     *   占位行（Sheet.SetBottomSpacer）按"剩余行数 × 行高"撑高度 —— 滚动条一打开
+     *   就是全表长度，不会出现"滚到底才变长"的跳动。
+     *
+     *   每页条数为 0（全部）时本来就是全量加载，这里直接不参与。
+     * ================================================================== */
+
+    /* 还没加载的行数（口径统一交给 Sheet.RemainRows()，占位高度和"是否还有下一批"用的是同一个数）
+     * 兜底分支：万一浏览器缓存里还是旧版 Cmsdn_Sheet.js（没有 RemainRows()），
+     * 就退化成"总行数 − 已加载行数"，不至于在 scroll 事件里抛 TypeError。 */
+    function sheetRemainRows() {
+        if (!sheet) return 0;
+        if (typeof sheet.RemainRows === "function") return sheet.RemainRows();
+        var loaded = (sheet.data_source || []).length;
+        var total = Number(sheet.totalRowCount || msCount || 0);
+        return Math.max(0, total - loaded);
+    }
+
+    /* 分页区右侧的进度文字（"已加载 x / 共 y 行"） */
+    function updateLoadProgress() {
+        var $p = $("#loadProgress");
+        var loaded = sheet ? (sheet.data_source || []).length : 0;
+        // 从第 N 页进来时，网格前面的行也算"已经看过"，进度才不会从 30/1000 开始
+        var startBase = sheet ? Math.max(0, (Number(sheet.firstRowNumber) || 1) - 1) : 0;
+        var got = startBase + loaded;
+        var total = Number(msCount) || 0;
+        var txt = "";
+        if (G_scrollLoad && G_pageSize > 0 && total > got) {
+            txt = "已加载 " + got + " / 共 " + total + " 行（继续向下滚动自动加载）";
+        } else if (G_scrollLoad && G_pageSize > 0 && total > 0) {
+            txt = "已加载全部 " + got + " 行";
+        }
+        if ($p.length) $p.text(txt);
+        return txt;
+    }
+
+    /* 取下一批并追加。返回 true = 真的追加到了数据 */
+    function loadMoreRows() {
+        if (!G_scrollLoad || G_loadMoreRunning) return false;
+        if (!sheet || !sheet.HtmlSheetTbody) return false;
+        if (!(G_pageSize > 0)) return false;                    // 0 = 一次取全部，无需追加
+        if (sheetRemainRows() <= 0) return false;
+        if (G_loadMoreFail >= 3) return false;                  // 连续失败就停手，别滚一下弹一次
+        if (!(G_nextPage >= 2)) return false;
+        if (allPageCount && G_nextPage > allPageCount) return false;
+
+        G_loadMoreRunning = true;
+        var reqPage = G_nextPage;
+        var whereSnapshot = G_lastWhereObjs;
+        var $p = $("#loadProgress");
+        if ($p.length) $p.text("正在加载第 " + reqPage + " 批…");
+
+        try {
+            var rtv = WebMethod("WebService_MsSqlserver", "GetTableInfoAndData",
+                JSON.stringify({
+                    DbKey: DbKey,
+                    tableName: G_DB_TABLE_NAME,
+                    pageNumber: reqPage,
+                    pageSize: G_pageSize,
+                    whereObjs: whereSnapshot,
+                    sortStr: $("#hidSort").val()
+                }));
+
+            if (rtv === "NG" || !rtv || !rtv["Table1"]) {
+                G_loadMoreFail++;
+                if (G_loadMoreFail >= 3) {
+                    showSheetError("滚动加载已停止：连续 3 次取数失败（可点【后页】或刷新后重试）");
+                }
+                return false;
+            }
+
+            var rows = rtv["Table1"];
+            if (!rows || !rows.length) {
+                // 服务端说没有更多数据了：收掉占位行，滚动条自然缩回真实长度
+                // （totalRowCount 反算成"网格起点之前的行数 + 已加载行数"，RemainRows() 才会是 0）
+                sheet.totalRowCount = Math.max(0, (Number(sheet.firstRowNumber) || 1) - 1)
+                    + (sheet.data_source || []).length;
+                sheet.SetBottomSpacer(0);
+                updateLoadProgress();
+                return false;
+            }
+
+            sheet.AppendRows(rows);
+            G_nextPage = reqPage + 1;
+            G_loadMoreFail = 0;
+
+            // 注意：不更新 #page_number —— 它表示"当前网格的起始页"（追加不会改变起点），
+            //       【更新】/筛选/排序 之后都会按它重载，若跟着改成第 N 批，重载后就只剩最后一批了。
+            updateLoadProgress();
+            logToScreen("[滚动加载] 追加第 " + reqPage + " 批 " + rows.length + " 行，已加载 "
+                + (sheet.data_source || []).length + " / 共 " + msCount);
+            return true;
+        } catch (e) {
+            G_loadMoreFail++;
+            showSheetError("滚动加载失败", e);
+            return false;
+        } finally {
+            G_loadMoreRunning = false;
+        }
+    }
+
+    /* 滚动 / 窗口大小变化时，判断"占位区是不是快进视野了" */
+    function checkScrollLoad() {
+        if (!G_scrollLoad || G_loadMoreRunning || !sheet) return;
+        if (!(G_pageSize > 0)) return;
+        if (sheetRemainRows() <= 0) { G_fillLoop = 0; return; }
+
+        // 只认还挂在文档里的占位行：切页签 / 重画期间旧实例的 spacer 已经脱离文档，
+        // 它的 getBoundingClientRect() 全是 0，会被误判成"已经滚到底"而白取一次数据。
+        var spacer = sheet.bottomSpacer;
+        if (!spacer || !document.body.contains(spacer)) return;
+
+        var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        var nearBottom = spacer.getBoundingClientRect().top <= vh + SCROLL_LOAD_THRESHOLD;
+        if (!nearBottom) { G_fillLoop = 0; return; }
+
+        if (!loadMoreRows()) return;
+
+        // 一屏还没被数据填满（例如每批 30 行、屏幕能放 40 行）→ 接着取下一批。
+        // setTimeout 跳出当前调用栈；次数封顶，防止"服务端一直返回空"时死循环。
+        G_fillLoop++;
+        if (G_fillLoop <= 20) setTimeout(checkScrollLoad, 0);
+        else G_fillLoop = 0;
+    }
+
+    /* 滚动监听只绑一次（与 A5 的 keydown.__sheet、A6 的 mouseleave.__sheet 同一套命名空间约定） */
+    function bindScrollLoad() {
+        if (G_scrollBound) return;
+        G_scrollBound = true;
+        var onScroll = debounce2(checkScrollLoad, 100);
+        // 表格在文档流里 → 真正滚的是 window/document；两个都挂上以兼容不同布局（含 iframe 预览）
+        $(window).on('scroll.sheetLoad', onScroll);
+        $(document).on('scroll.sheetLoad', onScroll);
+        $(window).on('resize.sheetLoad', debounce2(checkScrollLoad, 200));
     }
 
     function MsPageload() {
@@ -1128,6 +1329,11 @@ function SheetInit() {
 
         $("#lblCount").text(msCount);
 
+        // A15：进入本页签后挂上滚动监听，并立刻判断一次 —— 首屏若没被数据填满
+        //      （例如每批 30 行、屏幕能放 40 行），checkScrollLoad() 会自己把后续批次接上。
+        updateLoadProgress();
+        bindScrollLoad();
+        setTimeout(checkScrollLoad, 0);
 
     }
 

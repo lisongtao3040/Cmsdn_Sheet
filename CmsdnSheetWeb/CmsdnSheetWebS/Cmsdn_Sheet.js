@@ -76,6 +76,20 @@ class Sheet {
         this.tdIsMouseDown = false;
         this.trIsMouseDown = false;
         this.renderStartIdx = 0;
+
+        /* A15：滚动加载（无限滚动）相关状态
+         *   totalRowCount —— 全表行数（BindData() 从 Table2 的 cnt 带进来）；
+         *   firstRowNumber —— 网格第一行在整个结果集里的行号（第 1 页 = 1）。
+         *                     从【后页】进入第 N 页时，前面的行并不在网格里，
+         *                     算"还剩多少行"必须把它扣掉，否则占位高度会偏大；
+         *   bottomSpacer  —— tbody 末尾的占位行，按"还没加载的行数 × 行高"撑高度；
+         *   blankRowElem  —— 末尾那行空白行（可编辑追加），追加数据时要先摘掉再补回来；
+         *   _rowHeight    —— 实测行高缓存（0 = 还没测过）。 */
+        this.totalRowCount = 0;
+        this.firstRowNumber = 1;
+        this.bottomSpacer = null;
+        this.blankRowElem = null;
+        this._rowHeight = 0;
         this.SelectCells = {
             startR: 0, startC: 0, endR: 0, endC: 0,
             Cells: [],
@@ -784,6 +798,8 @@ class Sheet {
             this.HtmlSheetTbody.appendChild(tr);
         }
 
+        // A15：占位行永远排最后 —— 否则新加的空白行会跑到"保底空白行"后面，看起来像断档
+        if (this.bottomSpacer) this.HtmlSheetTbody.appendChild(this.bottomSpacer);
     }
 
 
@@ -1162,13 +1178,212 @@ class Sheet {
 
 
 
+    /* ==================================================================
+     * A15：滚动加载（无限滚动）—— 把"画一行"从 renderMs() 里抽出来
+     *   原来 renderMs() 一个函数里同时干三件事：清 tbody、循环画 N 行、
+     *   拼 o_columns 属性。滚动追加数据时不能重建表头、也不能重画已经显示的行，
+     *   所以先抽出"画一行"，让"全量重画"和"追加一批"共用同一份渲染逻辑，
+     *   避免两处写法漂移（例如只改了一处、追加出来的行少了 attribute）。
+     * ================================================================== */
+    RenderRow(r, isBlankRow) {
+        const tr = this.CreateTrEleAndCell1Obj(r);
+
+        if (isBlankRow) {
+            $(tr).attr('isBlankRow', '1');
+            // 末尾空白行必须记住：AppendRows() 要先把它摘掉，再补一行新的，
+            // 否则追加的数据会接在旧空白行后面（中间多一行空白、第一行还会出现两次）。
+            this.blankRowElem = tr;
+        }
+
+        const titleSrc = this.title_source || [];
+
+        for (let c = 1; c <= titleSrc.length; c++) {
+
+            let columnName = titleSrc[c - 1].ColumnName;
+
+            // G_SHOW_COLS：不显示的列整列不建 DOM（与 renderHeader() 的裁剪口径一致）
+            if (this.ShowColumns.length > 0 && !this.ShowColumns.includes(columnName)) {
+                continue;
+            }
+
+            let td = this.CreateTdEle(r, c, !!isBlankRow);
+
+            //MENU画面传送的 <td> 属性
+            if (this.o_columns[columnName] != undefined) {
+                if (this.o_columns[columnName].attr != undefined) {
+                    let obj = this.o_columns[columnName].attr;
+                    for (const key in obj) {
+                        if (obj.hasOwnProperty(key)) { // 确保是对象自身的属性，而不是原型链上的
+                            $(td).attr(`${key}`, `${obj[key]}`);
+                        }
+                    }
+                }
+            }
+
+            tr.appendChild(td);
+        }
+
+        this.HtmlSheetTbody.appendChild(tr);
+        return tr;
+    }
+
+    /* ------------------------------------------------------------------
+     * A15：追加一批数据（滚动加载用）—— 不重建表头、不动已经显示的行，
+     *      在末尾空白行之前把新行接上，并保留"末尾永远有 1 行空白行"的输入体验。
+     *      用户已经改过的格子（cell.isChanged）不会被服务端数据覆盖。
+     * 返回：真正追加的数据行数
+     * ------------------------------------------------------------------ */
+    AppendRows(rowsData) {
+        if (!rowsData || !rowsData.length) return 0;
+
+        const titleSrc = this.title_source || [];
+        this.data_source = this.data_source || [];
+        const base = this.data_source.length;
+
+        // 1) 数据进 data_source（后面的导出/更新都按这份走）
+        for (let i = 0; i < rowsData.length; i++) {
+            this.data_source.push(rowsData[i]);
+        }
+
+        // 2) 值进 Cell（末尾空白行那几格已经在，只是值从 "" 换成真实值）
+        for (let r = base + 1; r <= this.data_source.length; r++) {
+            for (let c = 1; c <= titleSrc.length; c++) {
+                const v = this.data_source[r - 1]["" + titleSrc[c - 1].ColumnName + ""];
+                let cell = this.Cells(r, c);
+                if (!cell) {
+                    cell = new Cell(r, c);
+                    this.AddCell(cell);
+                }
+                if (!cell.isChanged) {
+                    cell.value = v;
+                    cell.old_value = v;
+                }
+            }
+        }
+
+        // 3) 摘掉 base 之后的 DOM 行：末尾空白行，以及用户用【追加100空白行】临时加的空行。
+        //    它们占着 base+1 起的行号，接下来要换成真实数据（有改动的格子已在上面写回 Cell，
+        //    重新 RenderRow() 时会照原值画出来）。
+        if (this.HtmlSheetTbody) {
+            const kids = Array.prototype.slice.call(this.HtmlSheetTbody.children);
+            for (let i = kids.length - 1; i >= 0; i--) {
+                const el = kids[i];
+                if (el === this.bottomSpacer) continue;
+                const rr = Number(el.getAttribute('r'));
+                if (!isNaN(rr) && rr > base) this.HtmlSheetTbody.removeChild(el);
+            }
+        }
+        this.blankRowElem = null;
+
+        // 4) 新行上线
+        for (let rr = base + 1; rr <= this.data_source.length; rr++) {
+            this.RenderRow(rr, false);
+        }
+
+        // 5) 再补 1 行空白行，保证还能接着输入 / 粘贴
+        const blankR = this.data_source.length + 1;
+        this.blankRowElem = this.RenderRow(blankR, true);
+
+        this.rowCount = this.data_source.length + 1;
+        this._rowHeight = 0;                 // 行高可能变了，下次重新测
+        // 关键：占位高度必须跟着"剩余行数"缩 —— 最后一批到货时这里会把它收到 0，
+        // 否则滚动条会一直停留在"还有数据没加载"的长度上。
+        this.SetBottomSpacer(this.RemainRows());
+        return this.data_source.length - base;
+    }
+
+    /* ------------------------------------------------------------------
+     * A15：网格下方还剩多少行没加载
+     *   = 全表行数 − 网格起点之前的行数 − 已加载行数
+     *   第 1 页进来时 firstRowNumber = 1，退化成"总行数 − 已加载行数"；
+     *   从【后页】进到第 N 页时前面的行不在网格里，这里把它扣掉，
+     *   否则占位高度会比真实剩余量多出 (N−1)×每页条数 行，滚到底还留一截空白。
+     * 返回：>= 0 的行数
+     * ------------------------------------------------------------------ */
+    RemainRows() {
+        const total = Number(this.totalRowCount) || 0;
+        const startRow = Math.max(1, Number(this.firstRowNumber) || 1);
+        const loaded = (this.data_source || []).length;
+        return Math.max(0, total - (startRow - 1) - loaded);
+    }
+
+    /* ------------------------------------------------------------------
+     * A15：行高估算（只用于占位行高度）
+     *   表格行高不是固定的（内容换行/字号不同），所以按已渲染行的实测平均值来算；
+     *   一行都没画出来时给 30px 兜底。offsetHeight 会触发布局，故结果缓存。
+     * ------------------------------------------------------------------ */
+    GetRowHeight() {
+        if (this._rowHeight > 0) return this._rowHeight;
+
+        const rows = this.HtmlSheetTbody ? this.HtmlSheetTbody.rows : null;
+        if (rows && rows.length) {
+            let sum = 0, n = 0;
+            for (let i = 0; i < rows.length && n < 20; i++) {
+                if (rows[i] === this.bottomSpacer) continue;   // 占位行不算
+                const h = rows[i].offsetHeight || 0;
+                if (h > 0) { sum += h; n++; }
+            }
+            if (n > 0) {
+                this._rowHeight = Math.max(18, Math.round(sum / n));
+                return this._rowHeight;
+            }
+        }
+        return 30;
+    }
+
+    /* ------------------------------------------------------------------
+     * A15：底部占位行
+     *   restRows = "还没加载的行数"，用它 × 行高撑出一段高度，
+     *   这样滚动条一打开就是"全表长度"，往下拖到占位区附近再去取下一页，
+     *   视觉上就是 Google 表格那种"滑到哪儿数据就跟到哪儿"。
+     *   restRows = 0 → 摘掉占位行（数据已经全部加载）。
+     * 返回：实际撑出的像素高度
+     * ------------------------------------------------------------------ */
+    SetBottomSpacer(restRows) {
+        restRows = Math.max(0, Number(restRows) || 0);
+
+        if (!restRows) {
+            if (this.bottomSpacer && this.bottomSpacer.parentNode) {
+                this.bottomSpacer.parentNode.removeChild(this.bottomSpacer);
+            }
+            this.bottomSpacer = null;
+            return 0;
+        }
+
+        let h = restRows * this.GetRowHeight();
+        // 浏览器可滚动高度有上限（3 千万 px 左右），超出就退化：滚动条不再线性对应全表，
+        // 但"拖到底部继续加载"的行为不变。
+        if (h > Sheet.MAX_SPACER_HEIGHT) h = Sheet.MAX_SPACER_HEIGHT;
+
+        if (!this.bottomSpacer) {
+            const tr = document.createElement('tr');
+            tr.className = 'sheet_spacer';
+            // 占位行不是数据行：顺带打上 isBlankRow，避免"数数据行"的地方
+            // （例如 Menu 预览区的 #sheetTable tbody tr:not([isBlankRow])）把它算进去
+            tr.setAttribute('isBlankRow', '1');
+            const td = document.createElement('td');
+            td.colSpan = this.columnCount + 1;      // 行号列 + 数据列
+            td.style.padding = '0';
+            td.style.border = '0';
+            td.style.height = '0px';
+            tr.appendChild(td);
+            this.bottomSpacer = tr;
+        }
+
+        this.bottomSpacer.firstChild.style.height = h + 'px';
+        this.HtmlSheetTbody.appendChild(this.bottomSpacer);   // 永远排最后
+        return h;
+    }
+
     renderMs(startFlg) {
 
         let tbody = this.HtmlSheetTable.querySelector('tbody');
         if (tbody) {
             this.HtmlSheetTable.removeChild(tbody);
-            this.HtmlSheetTbody = document.createElement('tbody');
         }
+        this.HtmlSheetTbody = document.createElement('tbody');
+        this.bottomSpacer = null;
+        this.blankRowElem = null;
 
         // A6：#sheetTable 这个 <table> 元素是长期存在的（每次渲染只替换 thead/tbody），
         //   原来的 $(...).mouseleave(handler) 每调一次 renderMs() 就往同一个表格上再挂一份：
@@ -1181,51 +1396,31 @@ class Sheet {
             .off('mouseleave.__sheet')
             .on('mouseleave.__sheet', this.tbodyMouseleave);
 
-        document.body.scrollTop = 0;
-        //=====EVENT=============================================
-        //MS  row
-        //const tbody = document.createElement('tbody');
-        const that = this;
-
-        for (let r = 1; r <= this.rowCount; r++) {
-
-            let tr = that.CreateTrEleAndCell1Obj(r);
-
-            let isBlankRow = false;
-            if (r > this.data_source.length) {
-                $(tr).attr(`isBlankRow`, `1`);
-                isBlankRow = true;
-            }
-
-            for (let c = 1; c <= this.title_source.length; c++) {
-
-                let columnName = this.title_source[c - 1].ColumnName;
-
-                if (this.ShowColumns.length > 0 && !this.ShowColumns.includes(columnName)) {
-                    continue;
-                }
-
-                let td = this.CreateTdEle(r, c, isBlankRow);
-                if (this.o_columns[columnName] != undefined) {
-                    if (this.o_columns[columnName].attr != undefined) {
-                        let obj = this.o_columns[columnName].attr;
-                        for (const key in obj) {
-                            if (obj.hasOwnProperty(key)) { // 确保是对象自身的属性，而不是原型链上的
-                                $(td).attr(`${key}`, `${obj[key]}`)
-                                logToScreen(`${key}: ${obj[key]}`);
-                            }
-                        }
-                    }
-                }
-
-                tr.appendChild(td);
-            }
-
-
-            this.HtmlSheetTbody.appendChild(tr);
+        // A15：重画时回到顶部（翻页 / 换页签 / 改条件都是"重新从第 1 行看"）。
+        //      滚动追加走的是 AppendRows()，不经过这里，所以不会打断用户当前的滚动位置。
+        if (!startFlg) {
+            document.body.scrollTop = 0;
+            if (window.scrollTo) window.scrollTo(0, 0);
         }
 
+        // A15：只画"已加载的数据行 + 1 行空白行"。
+        //   原来的循环是 for (r = 1; r <= this.rowCount; r++)，而 rowCount = pageSize + 1，
+        //   于是最后一页数据不满也会画满 pageSize 行空白行（几万格空 DOM）；
+        //   现在剩下的行数交给底部占位行（SetBottomSpacer）去撑滚动条高度。
+        const dataLen = (this.data_source || []).length;
+
+        for (let r = 1; r <= dataLen + 1; r++) {
+            this.RenderRow(r, r > dataLen);
+        }
+
+        this.rowCount = dataLen + 1;
+        this._rowHeight = 0;                                             // 换页后行高要重新测
+
         this.HtmlSheetTable.appendChild(this.HtmlSheetTbody);
+
+        // 占位高度放在 tbody 挂进文档之后再算：GetRowHeight() 靠实测行高，
+        // 脱离文档时 offsetHeight 全是 0，会退化成 30px 的估算值。
+        this.SetBottomSpacer(this.RemainRows());                        // 还没加载的行 → 占位高度
     }
 
 }
@@ -1240,6 +1435,12 @@ class Sheet {
  *   可以正常被 GC 回收（原实现在 constructor 里绑监听，旧实例永远被闭包攥着）。 */
 Sheet._active = null;
 Sheet._keydownBound = false;
+
+/* A15：滚动加载的"底部占位行"最大高度。
+ *   浏览器能滚动的总高度有上限（Chrome/Firefox 约 3300 万 px，Safari 更小），
+ *   行数 × 行高超过这个值时如果照算，滚动条会算错甚至把内容顶飞。
+ *   超限后占位高度封顶（滚动条不再线性对应全表），但"拖到底继续加载"的行为不变。 */
+Sheet.MAX_SPACER_HEIGHT = 10000000;
 
 //共通AJAX 呼出函数
 function WebMethod(asmxName, functionName, param) {

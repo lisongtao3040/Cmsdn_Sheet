@@ -1,6 +1,6 @@
 # SheetDemoForTable 调用说明（通用表数据维护画面）
 
-> 适用代码：`SheetDemoForTable.html` / `SheetDemoForTable.js`（?ver=1.002） / `Cmsdn_Sheet.js` / `TableInfo.js` / `Common.js`
+> 适用代码：`SheetDemoForTable.html` / `SheetDemoForTable.js`（?ver=1.005） / `Cmsdn_Sheet.js`（?ver=1.005） / `TableInfo.js` / `Common.js`
 > 本文依据当前工作区源码静态整理，所有路径均指本目录下的同名文件。
 > 文中提到的行号仅供定位参考（源码改动后会漂移），优先按**函数名 / 按钮 id** 搜索。
 
@@ -30,7 +30,7 @@
 | 文件 | 必需 | 作用 |
 |---|---|---|
 | `SheetDemoForTable.html` | ✔ | 页面骨架：工具条、`#sheetTable` 网格容器、`#tblExcel` 导出临时表、`#paste` 粘贴缓冲、`#myStyles` 动态样式 |
-| `SheetDemoForTable.js` | ✔ | 参数接收（`resolveMainParam()`，A1）、Tab、绑定、增删改、导出、计划按钮（约 1100 行） |
+| `SheetDemoForTable.js` | ✔ | 参数接收（`resolveMainParam()`，A1）、Tab、绑定、增删改、导出（`OutputExcel()`）、计划按钮（`jumpToTab()`，约 1150 行） |
 | `SheetDemoForTable.css` | ✔ | 页头 / Tab / 分页 / loading 遮罩样式 |
 | `Cmsdn_Sheet.js` | ✔ | `Sheet` / `Cell` 类（渲染、编辑、选区）+ `WebMethod()` 同步 AJAX |
 | `TableInfo.js` | ✔ | 表名/列名 → 日文汉字名（`G_Tables_Kanji_Name`、`G_Column_Kanji_Name`）、列样式 `G_Column` |
@@ -66,7 +66,8 @@ HTML 里这些 **id / class 不可删改**（JS 直接按 id 取）：`#tableNam
 | `G_user_id` | ✔ | string | `"test"` | 登录者。显示在右上“登录者”，更新时作为 `user_id` 传给后端 |
 | `G_DB_TABLE_NAME` | ✔ | string | `"t_check"` | 物理表名 |
 | `G_IsNoUpd` | — | bool | `true` | `true`=只读（隐藏 选择行删除 / 删除本页 / 更新）；`false`=可编辑。**想改数据必须显式传 false** |
-| `G_pageSize` | 建议传 | number | 取 `#selpageSize` 当前值（HTML 初始为 `0`） | 每页条数。**只能是 `0`/`30`/`100`/`200`/`500`/`1000`/`2000`**（`0`=一页显示全部）。注意 `var G_pageSize = 30` 的声明值会被 `#selpageSize` 覆盖，实际以 select 为准；传其它值会因 select 无对应 option 导致 `NaN`（见 10.3） |
+| `G_pageSize` | 建议传 | number | 取 `#selpageSize` 当前值（HTML 初始为 `0`） | 每页条数。**只能是 `0`/`30`/`100`/`200`/`500`/`1000`/`2000`**（`0`=一页显示全部）。注意 `var G_pageSize = 30` 的声明值会被 `#selpageSize` 覆盖，实际以 select 为准；传其它值会因 select 无对应 option 导致 `NaN`（见 10.3）。A15 之后这一页只是**首批加载量**，往下滚会自动接着加载 |
+| `G_scrollLoad` | — | bool | `true` | **滚动加载开关**（A15）：`true`=滚到占位区自动追加下一批，表头与已加载行不重建、改过的格子保留；`false`=回到"点【后页】才换页"。`G_pageSize: 0`（一次取全部）时本开关自动不生效 |
 | `G_SHOW_COLS` | — | string[] | `[]` | 只显示这些列；`[]`=全部列 |
 | `G_o_columns` | — | object | `{}` | 画面级列定制：`{ 列名: { attr:{...}, style:{...} } }`，attr 直接写到 `<td>`，style 生成 `.c{列号}` 样式。传数组/`null`/`undefined` 会退化成 `{}`（A1） |
 | `G_FixWhere` | — | `[{name, value}]` 或 `{name: value}` | `[]` | 固定筛选条件（每次查询都带上）。**数组和对象两种写法都行**（子页用 `normalizeFixWhere()` 归一化成数组，A3 已修）；页签切换时会按当前页签重设 |
@@ -77,7 +78,7 @@ HTML 里这些 **id / class 不可删改**（JS 直接按 id 取）：`#tableNam
 | `G_line_cd` | — | string | — | 父页会传，但子页 `SheetDemoForTable.js` **未使用**（仅 URL 保留） |
 | `G_DataSourceServ` | — | string | `""` | 子页会读取，但**没有任何地方使用**（预留） |
 
-> `G_SHOW_COLS`、`G_o_columns`、`G_pageSize`、三个按钮开关、`G_FixWhere` 都在**切换页签时**按当前元素重新生效（A3 已修；早期版本 `G_FixWhere` 只在初始化时取第 0 个元素）。
+> `G_SHOW_COLS`、`G_o_columns`、`G_pageSize`、`G_scrollLoad`、三个按钮开关、`G_FixWhere` 都在**切换页签时**按当前元素重新生效（A3 已修；早期版本 `G_FixWhere` 只在初始化时取第 0 个元素）。
 
 ---
 
@@ -253,7 +254,7 @@ OpenDataPage([
 ]);
 ```
 
-> 每个页签 `div` 的 `id` 就是表名（`SheetInit()` 里的 `div.setAttribute('id', G_DB_TABLE_NAME)`）。【制作假计划】/【假计划导入到真计划】按钮的“跳转”就是 `$("#m_chk_plan_gnfm_new_kari").click()` / `$("#m_chk_plan_gnfm_new").click()`，所以**这两张表必须出现在上面的数组里**，否则确认后画面会卡在 loading（见 10.8）。
+> 每个页签 `div` 的 `id` 就是表名（`SheetInit()` 里的 `div.setAttribute('id', G_DB_TABLE_NAME)`）。【制作假计划】/【假计划导入到真计划】按钮的“跳转”就是点这两个 id 对应的页签（`jumpToTab('m_chk_plan_gnfm_new_kari')` / `jumpToTab('m_chk_plan_gnfm_new')`），所以**这两张表还是要出现在上面的数组里**；万一没配到，A11 修复后会先 `HideLoading()` 再提示“跳转失败：本页面没有【…】页签”，不会再卡在 loading（见 10.8）。
 
 ---
 
@@ -414,6 +415,8 @@ body: JSON 字符串
 - 不传 `G_pageSize`（=0）会把全表一次性取回并渲染（`rowCount = 总数 + 1`）；
 - 每次查询/翻页都固定 `setTimeout(…, 500)` + `WebMethod` 的 `async:false`（同步 AJAX），UI 会明显停顿。
 建议：始终显式传 `G_pageSize`，并对大表限制每页条数。
+> A15 之后：只有**首批**会卡一下，往下滚是按批追加的（30 条/页时每批的渲染量很小）；
+> 想彻底不卡，把 `G_pageSize` 调小（如 `30`），并考虑后续把 `WebMethod` 换成异步（第 11 章第 6 条）。
 
 ### 10.11 同一个父页连续打开两个子窗口，参数可能串
 因为子页读的是 `opener` 上的**同一个**全局 `ParentMenuMainParam`，若第一个子页还没加载完父页又打开了第二个，两者可能拿到同一份（后者）参数。
@@ -428,6 +431,39 @@ body: JSON 字符串
 
 ### 10.14 没有“新增记录”的能力
 前端只调用 `UpdRows` / `Del*`，**没有 Insert 接口**；`追加100空白行` 产生的行值是占位符 `"行|列"`，保存时 `old_value` 为空，是否落库取决于服务端对空主键的处理。做新增功能需要服务端加方法并在前端补按钮。
+
+### 10.15 滚动加载（A15）的常见疑问
+**① 滚到底了还在转圈 / 一直加载？** `loadMoreRows()` 有 `G_loadMoreRunning` 防重入，
+连续 **3 次**请求失败会计满 `G_loadMoreFail` 并自动停手（同时提示"滚动加载已停止：连续 3 次取数失败"），
+点【后页】或刷新页面即可复位重试；`checkScrollLoad()` 的"一批没填满屏幕就继续取"还有 `G_fillLoop <= 20` 的上限，
+不会在服务端一直返回空时死循环。
+
+**② 为什么滚动条一开始就有"全表那么长"？** 这是**底部占位行**（`tr.sheet_spacer`）：
+高度 = 剩余行数 × 实测行高（上限 `Sheet.MAX_SPACER_HEIGHT` = 1000 万 px，防浏览器滚动上限），
+剩余行数由 `Sheet.RemainRows()` 算：`全表行数 − 网格起点之前的行数 − 已加载行数`，
+让滚动条长度接近真实数据量；滚到最后一批时占位行高度收到 0，滚动条缩回真实长度。
+
+**③ 下拉列表里选 `0`（全部）时没有滚动加载？** 对，`G_pageSize === 0` 会一次取全表，
+`G_scrollLoad` 直接跳过（没有"下一页"可加载）。
+
+**④ 往下滚出来的行和第 1 页条件不一致？** 追加用的是 `BindData()` 时快照的
+`G_lastWhereObjs` + `#hidSort`，所以中途改了筛选框但**没点【查询】**不会影响后续追加；
+想要新条件就点【查询】（会重建整张表并回到第 1 批）。
+
+**⑤ 我改过的格子会被追加覆盖吗？** 不会：`Sheet.AppendRows()` 只往 `data_source` 末尾追新行，
+`renderMs()` 重画时也会跳过 `isChanged` 的单元格。
+
+**⑥ 导出的是全部行还是已加载行？** `OutputExcel()` 导出 `sheet.data_source`，即**已加载出来的全部行**；
+想全量就先滚到底（或 `G_pageSize: 0`）。
+
+**⑦ 【前页】/【后页】还能用吗？** 能，但它们是"整页切换"（会重画表格、只显示那一页并回到顶部），
+和滚动加载是两套动作：滚动是往末尾**追加**，翻页是**换一个起点**重画。
+`#page_number` 表示"当前网格的起始页"，滚动追加**不会**改它（否则【更新】/筛选之后重载就只剩最后一批），
+真正的加载进度看 `#loadProgress`（"已加载 x / 共 y 行"）。
+
+**⑧ 用【后页】跳到第 N 页再往下滚，会不会多出一截空白？** 不会：`BindData()` 会给
+`sheet.firstRowNumber` 记下"网格第一行在整个结果集里的行号"，`Sheet.RemainRows()` 按
+`全表行数 − (firstRowNumber − 1) − 已加载行数` 算剩余量，占位高度和 `#loadProgress` 都用这一份口径。
 
 ---
 
@@ -451,6 +487,11 @@ body: JSON 字符串
    `tdMouseUp` 写 `endC`；`Sheet.SetAttr() / SetStyle()` 写 `Cell` 的真实字段（`attrs` / `styles`）并判空。
 9. **`WebMethod()` 错误处理（A12 · 已修）**：不再每次调用 `$.ajaxSetup`；失败只弹
    `通信失败(状态码)：asmx.方法名`，完整响应（可能含堆栈/SQL）只进 `console.error`。
+10. **滚动加载（A15 · 已修）**：`Sheet.renderMs()` 只画"已加载行 + 1 行空白行"，其余长度由
+    `Sheet.SetBottomSpacer()` 的占位行撑；`SheetDemoForTable.js` 的 `loadMoreRows()` 按同一套参数
+    （`G_lastWhereObjs` + `#hidSort`）取下一批并 `Sheet.AppendRows()`。想要回原来的翻页行为，
+    父页传 `G_scrollLoad: false` 即可。剩下的可优化点：`AppendRows()` 仍是"变长"而不是虚拟滚动，
+    加载到几万行后 DOM 会很大（见 B 类），必要时改成窗口化渲染。
 
 ---
 
@@ -476,7 +517,8 @@ body: JSON 字符串
 | 值校验 `validateValue` | `function validateValue(dataType, value)` + `function charLimitOf(dataType, dataLength)`（都是自包含的，测试台会整段抽出执行） |
 | 固定条件归一化 | `function normalizeFixWhere(src)`；`function BindData(pageNumber, pageSize, onlyMs)` 取数+渲染 |
 | 按钮显隐 | `MsPageload()` |
-| `Sheet` 类构造 / 渲染 / 单元格事件 | `Cmsdn_Sheet.js`（`CreateTdEle()`、`AddBlankRow()`、`BindMsData()`、`render()`、`renderHeader()`、`renderMs()`、`CellKeySousa()`、`SetAttr()` / `SetStyle()`） |
+| 滚动加载（A15） | `function loadMoreRows()`（取下一批 → `sheet.AppendRows()`）、`function checkScrollLoad()`（判断占位区进视野）、`function bindScrollLoad()`（`scroll.sheetLoad` / `resize.sheetLoad` 防抖）、`function updateLoadProgress()`（写 `#loadProgress`）、`function sheetRemainRows()`（转调 `sheet.RemainRows()`） |
+| `Sheet` 类构造 / 渲染 / 单元格事件 | `Cmsdn_Sheet.js`（`CreateTdEle()`、`AddBlankRow()`、`BindMsData()`、`render()`、`renderHeader()`、`renderMs()`、`RenderRow()`、`AppendRows()`、`GetRowHeight()`、`RemainRows()`、`SetBottomSpacer()`、`CellKeySousa()`、`SetAttr()` / `SetStyle()`） |
 | `WebMethod()` 同步 AJAX | `Cmsdn_Sheet.js` 的 `function WebMethod(asmxName, functionName, param)` |
 | 表名/列名映射、列样式 | `TableInfo.js`（`GetColKanjiNameByEn()` / `GetTableKanjiNameByEn()` + 列字典） |
 
@@ -487,6 +529,8 @@ body: JSON 字符串
 - [ ] `DbKey` / `G_DB_TABLE_NAME` 正确，服务端 `GetTableInfoAndData` 能返回 `Table0/Table1/Table2`
 - [ ] `G_pageSize` 是 `0/30/100/200/500/1000/2000` 之一
 - [ ] 只读画面传 `G_IsNoUpd: true`；可编辑画面显式传 `false` 并评估是否需要 `G_DelAll_DB_Data_Btn: false`
+- [ ] 确认滚动加载是否符合预期：默认开启（父页不传 `G_scrollLoad`），要回翻页行为传 `G_scrollLoad: false`；
+      `G_pageSize: 0`（一次取全表）时本来就不需要滚动加载
 - [ ] `G_FixWhere` 是数组
 - [ ] 涉及 `date/bigint/…` 等类型时，先修 `validateValue` 或确认不会触发更新
 - [ ] 表名/列名已在 `TableInfo.js` 登记（否则显示英文）

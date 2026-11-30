@@ -116,6 +116,19 @@
         return block == null ? null : text.slice(start, open) + block;
     }
 
+    /* 抽类方法，但允许带参数（例如 RenderRow(r, isBlankRow) { … }）。
+       extractMethod 只匹配空括号 ()，A15 这几个带参方法用这个。 */
+    function extractMember(text, name) {
+        var re = new RegExp('(?:^|[\\s}])' + name + '\\s*\\([^)]*\\)\\s*\\{', 'm');
+        var m = re.exec(text);
+        if (!m) return null;
+        var start = m.index + m[0].indexOf(name);
+        var open = text.indexOf('{', start);
+        if (open < 0) return null;
+        var block = matchBlock(text, open);
+        return block == null ? null : text.slice(start, open) + block;
+    }
+
     /* 把源码里的 validateValue 变成可调用的函数（测的是真实实现，不是复制品） */
     function loadValidateValue(jsText) {
         var src = extractFunction(jsText, 'validateValue');
@@ -1075,6 +1088,126 @@
                 return { pass: false, detail: 'WebMethod 的 error 回调没有 console.error：完整错误信息既不上报也无处可查（优化点 A12）' };
             }
             return { pass: true, detail: 'WebMethod 不再改全局 ajaxSetup；错误只给状态码 + 方法名，完整信息进 console（A12 已修）' };
+        }
+    });
+
+    /* ==================================================================
+     * 三之三、前端静态检查：滚动加载（优化点 A15）
+     *   目标：从"点【后页】换一页"改成"滚动到底自动接下一批"，且追加时
+     *         ① 不重建表头、不重画已显示的行（否则用户刚改的格子会被冲掉）；
+     *         ② 条件/排序与第一次查询完全一致（否则滚出来的行和第 1 页不是同一结果集）；
+     *         ③ 有底部占位行撑出滚动条长度（否则"滚到底才知道还有数据"，和 Google 表格的体感不同）。
+     * ================================================================ */
+
+    CASES.push({
+        id: 'S28',
+        group: '静态-脚本',
+        kind: 'static',
+        name: '滚动加载：Sheet 抽出 RenderRow，并提供 AppendRows / 底部占位行（A15）',
+        expect: 'Cmsdn_Sheet.js 里 RenderRow(r,isBlankRow) 用 CreateTrEleAndCell1Obj()+CreateTdEle() 画行并打 isBlankRow；'
+            + 'AppendRows(rowsData) 先 push 进 data_source 再调 RenderRow()；'
+            + 'renderMs() 只通过 RenderRow() 画行、并调用 SetBottomSpacer() 刷新占位高度（不再 for(...<=this.rowCount...) 画满整页）',
+        run: async function (ctx) {
+            var js = await ctx.fetchText(F.sheetJs);
+            var code = stripComments(js);
+
+            var srcRow = extractMember(code, 'RenderRow');
+            if (!srcRow) {
+                return { pass: false, detail: 'Cmsdn_Sheet.js 里找不到 RenderRow(r, isBlankRow)：全量重画和滚动追加没法共用一份渲染逻辑（A15）' };
+            }
+            if (!/CreateTrEleAndCell1Obj\s*\(/.test(srcRow) || !/CreateTdEle\s*\(/.test(srcRow)) {
+                return { pass: false, detail: 'RenderRow 没有用 CreateTrEleAndCell1Obj()/CreateTdEle() 建 DOM：追加出来的行会缺事件绑定 / o_columns 属性' };
+            }
+            if (!/attr\s*\(\s*['"]isBlankRow['"]/.test(srcRow)) {
+                return { pass: false, detail: 'RenderRow 没给空白行打 isBlankRow：粘贴与只读列判断（按 isBlankRow 放行）会失效' };
+            }
+            if (!/this\.blankRowElem\s*=\s*tr/.test(srcRow)) {
+                return { pass: false, detail: 'RenderRow 没把空白行记到 blankRowElem：AppendRows() 摘不掉旧空白行，追加后中间会多一行空白、首行还会重复' };
+            }
+
+
+
+            var srcAppend = extractMember(code, 'AppendRows');
+            if (!srcAppend) {
+                return { pass: false, detail: '找不到 Sheet.AppendRows(rowsData)：滚动加载缺"只追加、不重画"的入口（A15）' };
+            }
+            if (!/data_source\s*\.push\s*\(/.test(srcAppend)) {
+                return { pass: false, detail: 'AppendRows 没把新行写进 data_source：导出 / 更新看到的数据会和屏幕上不一致' };
+            }
+            if (!/RenderRow\s*\(/.test(srcAppend)) {
+                return { pass: false, detail: 'AppendRows 没调用 RenderRow()：追加的数据不会出现在表格里' };
+            }
+
+            var srcSpacer = extractMember(code, 'SetBottomSpacer');
+            if (!srcSpacer) {
+                return { pass: false, detail: '找不到 Sheet.SetBottomSpacer(restRows)：没有占位行，滚动条只等于"已加载行"，滚到底才知道还有没有数据（A15）' };
+            }
+            if (!/colSpan/.test(srcSpacer) || !/height/.test(srcSpacer)) {
+                return { pass: false, detail: 'SetBottomSpacer 没用 colSpan/height 撑高度：占位行撑不出滚动条长度' };
+            }
+
+            var srcRender = extractMember(code, 'renderMs');
+            if (!srcRender) return { pass: false, detail: '找不到 renderMs()（可能被重命名），A15 需人工复核' };
+            if (!/RenderRow\s*\(/.test(srcRender)) {
+                return { pass: false, detail: 'renderMs() 没有复用 RenderRow()：全量重画和追加两份渲染写法迟早漂移' };
+            }
+            if (!/SetBottomSpacer\s*\(/.test(srcRender)) {
+                return { pass: false, detail: 'renderMs() 没调用 SetBottomSpacer()：重画后占位高度不会跟着"已加载行数"更新' };
+            }
+            if (/<=\s*this\.rowCount\s*;\s*r\+\+/.test(srcRender)) {
+                return { pass: false, detail: 'renderMs() 还在按 this.rowCount 画满整页（附赠一堆空白行）：占位行会被这些空行顶到很远的地方' };
+            }
+
+            return { pass: true, detail: 'RenderRow / AppendRows / SetBottomSpacer 就位；renderMs() 只画"已加载行 + 1 行空白行"并刷新占位高度（A15 已修）' };
+        }
+    });
+
+    CASES.push({
+        id: 'S29',
+        group: '静态-脚本',
+        kind: 'static',
+        name: '滚动加载：滚到占位区自动追加下一批，条件/排序与首次查询一致（A15）',
+        expect: 'SheetDemoForTable.js 有 G_scrollLoad 开关（可被 MainParam[i].G_scrollLoad 关掉）、BindData 快照 whereObjs；'
+            + 'loadMoreRows() 用同一套 GetTableInfoAndData 参数（pageSize=G_pageSize、whereObjs=G_lastWhereObjs、sortStr=#hidSort）并调 sheet.AppendRows()；'
+            + 'checkScrollLoad() 用 bottomSpacer 判断且只认挂在文档上的占位行；bindScrollLoad() 绑 window 的 scroll.sheetLoad（命名空间，只绑一次）',
+        run: async function (ctx) {
+            var js = await ctx.fetchText(F.js);
+            var code = stripComments(js);
+
+            if (!/var\s+G_scrollLoad\s*=/.test(code)) {
+                return { pass: false, detail: '没有 G_scrollLoad 开关：滚动加载没法一键关回"点【后页】才换页"（A15）' };
+            }
+            if (!/MainParam\[i\]\.G_scrollLoad/.test(code)) {
+                return { pass: false, detail: 'G_scrollLoad 没接到 MainParam：各页签无法单独开关滚动加载' };
+            }
+            if (!/G_lastWhereObjs\s*=\s*whereObjs\.slice\s*\(/.test(code)) {
+                return { pass: false, detail: 'BindData 没快照 whereObjs：追加时条件可能和第一页不一致（中途改过筛选框就会串数据）' };
+            }
+
+            var srcMore = extractFunction(code, 'loadMoreRows');
+            if (!srcMore) return { pass: false, detail: '找不到 function loadMoreRows：滚到底不会自动加载（A15）' };
+            var need = ['GetTableInfoAndData', 'AppendRows', 'whereObjs', 'sortStr', 'G_loadMoreRunning'];
+            var miss = need.filter(function (k) { return srcMore.indexOf(k) < 0; });
+            if (miss.length) {
+                return { pass: false, detail: 'loadMoreRows 缺关键点：' + miss.join(', ') + '　→ 追加的参数/防重入和首次查询对不上（A15）' };
+            }
+
+            var srcCheck = extractFunction(code, 'checkScrollLoad');
+            if (!srcCheck) return { pass: false, detail: '找不到 function checkScrollLoad：滚动事件不会触发加载（A15）' };
+            if (srcCheck.indexOf('bottomSpacer') < 0) {
+                return { pass: false, detail: 'checkScrollLoad 没按占位行（bottomSpacer）判断位置：追加后滚动条长度变了，触发时机就会漂' };
+            }
+            if (srcCheck.indexOf('document.body.contains') < 0) {
+                return { pass: false, detail: 'checkScrollLoad 没校验占位行是否还在文档里：切页签/重画期间旧 spacer 的 rect 全是 0，会被误判成"滚到底"而白取数据' };
+            }
+
+            var srcBind = extractFunction(code, 'bindScrollLoad');
+            if (!srcBind) return { pass: false, detail: '找不到 function bindScrollLoad：没有挂滚动监听（A15）' };
+            if (!/['"]scroll\.sheetLoad['"]/.test(srcBind)) {
+                return { pass: false, detail: '滚动监听没用命名空间 scroll.sheetLoad：脱/重绑只能靠 removeEventListener 原函数引用，容易漏解绑' };
+            }
+
+            return { pass: true, detail: 'G_scrollLoad 开关 + 条件快照 + loadMoreRows/checkScrollLoad/bindScrollLoad 就位（A15 已修）' };
         }
     });
 
