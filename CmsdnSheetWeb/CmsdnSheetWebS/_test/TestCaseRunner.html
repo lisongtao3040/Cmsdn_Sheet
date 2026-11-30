@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>测试台 - SheetDemoForTable / m_temp</title>
+    <link rel="stylesheet" href="TestCaseRunner.css?ver=1.0" />
+</head>
+<body>
+    <h1>SheetDemoForTable 测试台<span class="tag">m_temp</span></h1>
+    <p class="lead">
+        打开就是全部用例一览。点【运行全部用例】，依次跑「前端静态检查」和「WebService 接口 / 数据契约检查」：
+        <b>绿灯 = 通过，红灯 = 不通过</b>，灰色 = 跳过（附原因）。
+    </p>
+
+    <div id="bannerErr" class="banner-err"></div>
+
+    <div class="card">
+        <div class="cfg">
+            <label>asmx 基址
+                <input type="text" id="asmxBase" value="../WebService_MsSqlserver.asmx" />
+            </label>
+            <label>DbKey（WebService 里的连接键）
+                <input type="text" id="dbKey" value="sapfront_if_cooperation_39" />
+            </label>
+            <label>表名
+                <input type="text" id="tableName" value="m_temp" />
+            </label>
+            <label class="chk">
+                <input type="checkbox" id="includeWrite" />
+                包含写库用例（幂等 UPDATE：写入原值，不改变数据）
+            </label>
+        </div>
+    </div>
+
+    <div class="actions">
+        <button id="btnRunAll" class="primary">▶ 运行全部用例</button>
+        <button id="btnRunStatic">只跑前端静态检查</button>
+        <button id="btnCopy">复制结果 JSON</button>
+        <button id="btnReset">重置</button>
+    </div>
+
+    <div class="card summary">
+        <div id="lamp" class="lamp"></div>
+        <div class="counts">
+            用例总数 <b id="cTotal">0</b><br />
+            通过 <b id="cPass" class="c-pass">0</b>　
+            不通过 <b id="cFail" class="c-fail">0</b>　
+            跳过 <b id="cSkip" class="c-skip">0</b>
+        </div>
+        <div id="verdict" class="verdict">尚未运行</div>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+
+    <table class="cases" style="margin-top:14px;">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>分组</th>
+                <th>用例</th>
+                <th>预期（判定依据）</th>
+                <th>状态</th>
+                <th>耗时</th>
+                <th>详情</th>
+            </tr>
+        </thead>
+        <tbody id="caseRows"></tbody>
+    </table>
+
+    <div class="foot">
+        提示：<code>前端静态检查</code> 直接用 <code>fetch</code> 读工程里的
+        <code>SheetDemoForTable.html / .css / .js</code>、<code>Cmsdn_Sheet.js</code>、<code>TableInfo.js</code> 做断言，
+        对应《SheetDemoForTable_优化点.md》里的条目；<code>接口 / 数据</code> 用例按页面同款契约调用
+        <code>WebService_MsSqlserver.asmx</code>。<br />
+        本页必须通过 IIS / VS 站点访问（<code>http://…/_test/TestCaseRunner.html</code>），
+        直接双击 <code>file://</code> 打开时 <code>fetch</code> 会被浏览器拦截，静态用例会全部跳过。
+    </div>
+
+    <script src="test-cases.js?ver=1.0"></script>
+    <script src="runner.js?ver=1.0"></script>
+</body>
+</html>

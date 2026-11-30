@@ -1,4 +1,53 @@
-﻿class Sheet {
+﻿var SHEET_STYLE_WHITELIST = ['color', 'background-color', 'font-weight', 'font-style',
+    'font-size', 'text-align', 'text-decoration', 'vertical-align', 'white-space'];
+
+function sheetStyleKeyToCamel(key) {
+    return String(key).trim().toLowerCase().replace(/-([a-z])/g, function (m, ch) {
+        return ch.toUpperCase();
+    });
+}
+
+/* ------------------------------------------------------------------
+ * A8 / A14：单元格样式白名单（禁止 eval）
+ *   原来 CreateTdEle() 用 eval("a.style.color = '…'") 回填样式：
+ *     ① 变量 a 根本不存在 → 只要 styles 里有值就 ReferenceError；
+ *     ② 样式值会被当作 JS 代码执行（值若来自后端数据 = 注入面）。
+ *   现在统一走 applySheetStyles()：只认白名单里的 CSS 属性，直接写 td.style；
+ *   键名同时接受 "color" 与 "background-color" 两种写法（后者自动转驼峰）。
+ * ------------------------------------------------------------------ */
+function applySheetStyles(td, styles) {
+    if (!td || !td.style || !styles) return;
+    for (var key in styles) {
+        if (!Object.prototype.hasOwnProperty.call(styles, key)) continue;
+        var norm = String(key).trim().toLowerCase();
+        if (SHEET_STYLE_WHITELIST.indexOf(norm) < 0) {
+            if (typeof logToScreen === 'function') logToScreen('[Sheet] 忽略非白名单样式：' + key);
+            continue;
+        }
+        var val = styles[key];
+        if (val == null) continue;
+        td.style[sheetStyleKeyToCamel(norm)] = String(val);
+    }
+}
+
+class Sheet {
+
+    /* ------------------------------------------------------------------
+     * A5：document 级的 keydown 只绑一次，之后始终转发给"当前活动实例"。
+     *   不要在 constructor 里用 $(document).keydown(...) 绑实例方法：
+     *   页面每翻一页 / 筛一次 / 更新一次都会 new Sheet(...)，那样就往 document
+     *   上多叠一层监听 —— Delete、Ctrl+C 会被执行多次，而且每层闭包都攥着
+     *   旧实例的全部 cells，旧实例永远回收不掉（内存单调增长）。
+     * ------------------------------------------------------------------ */
+    static _bindDocumentKeydown() {
+        if (Sheet._keydownBound) return;
+        if (typeof window.jQuery !== 'function') return;   // 没引 jQuery 的页面不绑（也不需要）
+        Sheet._keydownBound = true;
+        window.jQuery(document).on('keydown.__sheet', function (e) {
+            var s = Sheet._active;
+            if (s && typeof s.CellKeySousa === 'function') return s.CellKeySousa(e);
+        });
+    }
 
     //初始化
     constructor(rowCount, columnCount) {
@@ -524,8 +573,10 @@
             //let c = event.currentTarget.cellIndex;
             let c = extractNumbers(event.currentTarget.className);
 
+            // A13：第二行原来写成了 endR，把行号覆盖成列号 → 多格选择的结束位置错乱，
+            //      复制出的矩阵与屏幕高亮不一致。这里必须是 endC。
             this.SelectCells.endR = r;
-            this.SelectCells.endR = c;
+            this.SelectCells.endC = c;
             this.tdIsMouseDown = false;
             logToScreen("TD tdMouseUp : " + r + ":" + c);
         }
@@ -590,12 +641,11 @@
 
             }
 
-            for (let key in tmpCell.styles) {
-                if (tmpCell.styles.hasOwnProperty(key)) {
-                    eval("a.style.color = '" + tmpCell.styles[key] + "'");
-                    logToScreen(key, tmpCell.styles[key]);
-                }
-            }
+            // A8：原来这里对每个样式执行 eval("a.style.color = '…'")——
+            //     ① 变量 a 不存在，只要 styles 里有值就 ReferenceError；
+            //     ② 样式值会被当成 JS 代码执行（值若来自后端数据就是注入面）。
+            //     改为白名单属性 + 直接写 td.style（applySheetStyles，绝不 eval）。
+            applySheetStyles(td, tmpCell.styles);
 
 
             $(td).click(this.tdClick);
@@ -673,12 +723,21 @@
                 }
 
                 // 使用 Clipboard API 复制文本
-                navigator.clipboard.writeText(arr.join('\r\n') + '\r\n')
+                // A9：原来 .then() 里引用了不存在的 textToCopy —— alert 抛出的 ReferenceError
+                //     正好落进紧跟着的 .catch()，于是"复制其实成功了，用户却永远看不到提示"，
+                //     控制台还留下一条误导性的"复制失败"。现在变量先定义好，成功/失败各一句提示。
+                const textToCopy = arr.join('\r\n') + '\r\n';
+                if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+                    alert('当前浏览器不支持剪贴板 API，请手动选择后用 Ctrl+C 复制');
+                    return true;
+                }
+                navigator.clipboard.writeText(textToCopy)
                     .then(() => {
-                        alert('文本已复制到剪切板：' + textToCopy);
+                        alert('已复制 ' + arr.length + ' 行到剪切板');
                     })
                     .catch(err => {
                         console.error('复制失败', err);
+                        alert('复制失败，请手动选择后用 Ctrl+C 复制');
                     });
                 // 可以在这里添加你想要执行的逻辑
                 event.preventDefault(); // 如果需要，可以阻止默认行为
@@ -687,7 +746,13 @@
 
         }
 
-        $(document).keydown(this.CellKeySousa);
+        // A5：document 级的 keydown 只在静态方法 _bindDocumentKeydown() 里绑一次，
+        // 这里只把"当前活动实例"切到 this。原来直接在构造器里调
+        //     $(document).keydown( 本实例的 CellKeySousa );
+        // 会让每 new 一次 Sheet 就多叠一层监听：翻页 N 次后按 Delete 执行 N 次、
+        // Ctrl+C 弹 N 次提示，且旧实例的 cells 被闭包攥住无法回收。
+        Sheet._active = this;
+        Sheet._bindDocumentKeydown();
 
         //$(document).scroll(this.bodyScroll);
 
@@ -724,10 +789,17 @@
 
     BindMsData() {
         //MS
-        for (let r = 1; r <= this.data_source.length; r++) {
-            for (let c = 1; c <= arrTableInfo.length; c++) {
+        // A7：列信息一律取 this.title_source（BindData() 里已赋值为 arrTableInfo），
+        //     不再读全局 arrTableInfo —— 一旦"标题来源"与全局不同（缓存复用、
+        //     按 G_SHOW_COLS 裁剪、多表切换、测试里临时替换等），数据列就会静默错位。
+        //     length 提到循环外缓存，避免每个单元格都做一次属性查找。
+        const titleSrc = this.title_source || [];
+        const dataSrc = this.data_source || [];
+        const colLen = titleSrc.length;
+        for (let r = 1; r <= dataSrc.length; r++) {
+            for (let c = 1; c <= colLen; c++) {
                 const newCell = new Cell(r, c);
-                newCell.value = this.data_source[r - 1]["" + arrTableInfo[c - 1].ColumnName + ""];
+                newCell.value = this.data_source[r - 1]["" + titleSrc[c - 1].ColumnName + ""];
                 this.AddCell(newCell);
             }
         }
@@ -762,13 +834,37 @@
     //}
 
     SetAttr(row, col, name, value) {
-        this.cells[[row, col].join("-")]["attr"] = {
-            attr: { ["name"]: value }
-        };
+        // A14：原来写的是 this.cells[...]["attr"] = { attr: { ["name"]: value } }
+        //      —— 键名恒为 "attr"/"name"，传进来的 name 直接丢了；而且 Cell 里真正存
+        //      属性的字段叫 attrs（见 Cell.SetAttr/GetAttr），两者对不上。
+        const cell = this.Cells(row, col);
+        if (!cell) {
+            logToScreen("[Sheet] SetAttr 目标单元格不存在：" + row + "-" + col);
+            return;
+        }
+        cell.attrs = cell.attrs || {};
+        cell.attrs[name] = value;
+        // 已经渲染出来的单元格同步一下，避免要等下次 render 才生效
+        if (cell.ele && typeof cell.ele.setAttribute === "function") {
+            cell.ele.setAttribute(name, value);
+        }
     }
 
     SetStyle(row, col, name, value) {
-        this.cells[[row, col].join("-")]["style"][name] = value;
+        // A14：Cell 上没有 style 字段（只有 styles），且 cells[...] 判空缺失 → 直接 TypeError
+        const cell = this.Cells(row, col);
+        if (!cell) {
+            logToScreen("[Sheet] SetStyle 目标单元格不存在：" + row + "-" + col);
+            return;
+        }
+        cell.styles = cell.styles || {};
+        cell.styles[name] = value;
+        // A8 的白名单回填：只写白名单内的 CSS 属性，绝不 eval
+        if (cell.ele) {
+            var one = {};
+            one[name] = value;
+            applySheetStyles(cell.ele, one);
+        }
     }
 
     // 设置列中特定单元格的公式
@@ -834,6 +930,14 @@
 
         //==================================================
         //colgroup
+        // 先清掉旧的 colgroup：每次 renderHeader() 都会新建一份，
+        // 不一并删除的话，翻页/筛选 N 次后 #sheetTable 下会挂着 N 个 colgroup，
+        // 节点数、样式计算、内存持续增长（优化点 A4）。
+        // querySelectorAll 返回的是静态 NodeList，边遍历边 remove 是安全的。
+        let oldColgroups = this.HtmlSheetTable.querySelectorAll('colgroup');
+        for (let cgIdx = 0; cgIdx < oldColgroups.length; cgIdx++) {
+            oldColgroups[cgIdx].remove();
+        }
         const colgroup = document.createElement('colgroup');
         for (let c = 0; c <= this.columnCount; c++) {
             const col = document.createElement('col');
@@ -1066,7 +1170,16 @@
             this.HtmlSheetTbody = document.createElement('tbody');
         }
 
-        $(this.HtmlSheetTable).mouseleave(this.tbodyMouseleave);
+        // A6：#sheetTable 这个 <table> 元素是长期存在的（每次渲染只替换 thead/tbody），
+        //   原来的 $(...).mouseleave(handler) 每调一次 renderMs() 就往同一个表格上再挂一份：
+        //   翻 N 页就有 N 个 handler（每个闭包还攥着旧实例），mouseleave 时全部执行，
+        //   旧实例也永远回收不掉。改为"先按命名空间解绑、再绑定"——
+        //   无论 renderMs() 被调用多少次，表格上始终只有 1 个 mouseleave 处理，
+        //   旧实例随之失去引用可被 GC。命名空间 __sheet 是 Sheet 专用，不会误伤别人的绑定。
+        //   （与 A5 的 keydown.__sheet 同一套命名空间约定）
+        $(this.HtmlSheetTable)
+            .off('mouseleave.__sheet')
+            .on('mouseleave.__sheet', this.tbodyMouseleave);
 
         document.body.scrollTop = 0;
         //=====EVENT=============================================
@@ -1122,10 +1235,17 @@
 
 
 
+/* A5：'当前活动实例'与'只绑一次'的标记（构造函数里更新 / 首次绑定时置位）
+ *   Sheet._active 只保留最新的那个实例，所以旧的 Sheet 不再被 document 的监听引用，
+ *   可以正常被 GC 回收（原实现在 constructor 里绑监听，旧实例永远被闭包攥着）。 */
+Sheet._active = null;
+Sheet._keydownBound = false;
+
 //共通AJAX 呼出函数
 function WebMethod(asmxName, functionName, param) {
     var rtv;
-    $.ajaxSetup({ cache: false });
+    // A12：不再每次调用都 $.ajaxSetup({...}) —— 那是在改全局 jQuery 默认配置，
+    //      会牵连同页其他模块的 $.ajax；cache:false 已经写在本次请求的选项里。
     $.ajax({
         type: "POST",
         url: asmxName + ".asmx/" + functionName,
@@ -1141,8 +1261,17 @@ function WebMethod(asmxName, functionName, param) {
                 rtv = data.d;
             }
         },
-        error: function (message) {
-            alert("提交失败:" + asmxName + "." + functionName + $.parseJSON(param) + message.responseText);
+        error: function (xhr, textStatus, errorThrown) {
+            // A12：原来把 message.responseText（常含服务端堆栈 / SQL 片段 / 连接串）
+            //      和 $.parseJSON(param)（含敏感筛选值，param 非法 JSON 时还会二次抛错）
+            //      一股脑弹给用户。现在：完整信息只进控制台，界面只给状态码 + 方法名。
+            try {
+                console.error("[WebMethod] " + asmxName + "." + functionName + " 调用失败"
+                    + " status=" + (xhr && xhr.status)
+                    + " textStatus=" + textStatus
+                    + " 请求参数=" + param + "\n响应=" + String((xhr && xhr.responseText) || errorThrown || "").slice(0, 2000));
+            } catch (logErr) { /* 日志失败不影响主流程 */ }
+            alert("通信失败(" + ((xhr && xhr.status) ? xhr.status : "网络错误") + ")：" + asmxName + "." + functionName);
             rtv = "NG";
         }
     });

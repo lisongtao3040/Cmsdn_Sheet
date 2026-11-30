@@ -12,7 +12,7 @@ var G_pageSize = 30;
 var G_FixWhere = [];
 
 
-var G_o_columns = [];
+var G_o_columns = {};
 
 var TABLE_COLUMNS_NAME = [];// ['GUID'];
 var READONLY_COLUMNS_NAME = ['ins_user', 'ins_date', 'upd_user', 'upd_date', 'chk_date'];
@@ -25,44 +25,167 @@ var msCount;
 
 
 
+/* ------------------------------------------------------------------
+ * A3：G_FixWhere 归一化
+ *   父页可以传两种形态：
+ *     数组 [{ name: 'status', value: '1' }, ...]   （原有写法）
+ *     对象 { status: '1', ... }                    （更自然的写法，旧代码会静默忽略）
+ *   这里统一成"数组"，非法项直接丢掉。MainParamInit() 与页签切换都走这个函数，
+ *   保证切页签时固定条件会按新页签重新设置，而不是沿用上一个页签的条件。
+ * ------------------------------------------------------------------ */
+function normalizeFixWhere(src) {
+    var out = [];
+    if (!src) return out;
+    if (Array.isArray(src)) {
+        for (var i = 0; i < src.length; i++) {
+            var o = src[i];
+            if (o && o.name) out.push({ name: o.name, value: o.value });
+        }
+        return out;
+    }
+    if (typeof src === "object") {
+        for (var k in src) {
+            if (Object.prototype.hasOwnProperty.call(src, k)) out.push({ name: k, value: src[k] });
+        }
+    }
+    return out;
+}
+
+/* ------------------------------------------------------------------
+ * A2：哪些类型不该用"字符个数"去比 DataLength
+ *   数值 / 日期 / 二进制列的长度与用户看到的字符数无关，原来的写法是把 11 个类型
+ *   逐个用 != 排除，漏掉一个就误判。这里改成"白名单式"判断，只对字符串类做字符长度校验。
+ *   LOB（text/ntext/xml）的 DataLength 是内部指针/固定值，也不当字符数用。
+ *   （nvarchar / nchar 的 DataLength 服务端已换算成字符数，见《调用说明》7.3）
+ * ------------------------------------------------------------------ */
+var NO_CHAR_LENGTH_TYPES = ['int', 'smallint', 'tinyint', 'bigint', 'decimal', 'numeric',
+    'float', 'real', 'money', 'smallmoney', 'bit', 'date', 'datetime', 'datetime2',
+    'smalldatetime', 'time', 'datetimeoffset', 'uniqueidentifier',
+    'binary', 'varbinary', 'image', 'timestamp', 'rowversion',
+    'text', 'ntext', 'xml'];
+
+/* 返回该列需要校验的"字符数上限"；返回 0 表示不按字符数校验 */
+function charLimitOf(dataType, dataLength) {
+    var len = Number(dataLength);
+    if (!(len > 0)) return 0;                       // 0 / null / undefined / NaN → 不限
+    var t = String(dataType == null ? "" : dataType).toLowerCase().split("(")[0].trim();
+    if (NO_CHAR_LENGTH_TYPES.indexOf(t) >= 0) return 0;
+    return len;
+}
+
+
+/* 全局参数初始化：只取第 0 个页签的参数（页签切换会再走一遍同样的赋值，见 SheetInit） */
 function MainParamInit() {
-    if (MainParam.length >= 1) {
-        DbKey = MainParam[0].DbKey;
-        G_user_id = MainParam[0].G_user_id;
-        G_DB_TABLE_NAME = MainParam[0].G_DB_TABLE_NAME;
-        G_IsNoUpd = MainParam[0].G_IsNoUpd;
-        G_SHOW_COLS = MainParam[0].G_SHOW_COLS;
-        G_DelAll_DB_Data_Btn = MainParam[0].G_DelAll_DB_Data_Btn;
-        G_o_columns = MainParam[0].G_o_columns;
-        G_FixWhere = MainParam[0].G_FixWhere;
+    if (MainParam && MainParam.length >= 1) {
+        var p = MainParam[0];
+        DbKey = p.DbKey;
+        G_user_id = p.G_user_id;
+        G_DB_TABLE_NAME = p.G_DB_TABLE_NAME;
+        G_IsNoUpd = p.G_IsNoUpd;
+        G_DelAll_DB_Data_Btn = p.G_DelAll_DB_Data_Btn;
+        // A1：参数缺省 / 类型不对时给合法默认值，避免后面 G_SHOW_COLS.length、G_o_columns[列名] 抛 TypeError
+        G_SHOW_COLS = Array.isArray(p.G_SHOW_COLS) ? p.G_SHOW_COLS : [];
+        G_o_columns = (p.G_o_columns && typeof p.G_o_columns === "object" && !Array.isArray(p.G_o_columns)) ? p.G_o_columns : {};
+        G_FixWhere = normalizeFixWhere(p.G_FixWhere);   // A3：数组 / 对象两种形态都归一化
     }
 }
 
-// 获取 URL 查询参数中的唯一 ID
-const params = new URLSearchParams(window.location.search);
-const uniqueId = params.get('guid');
+/* ==================================================================
+ * A1：参数解析 / 页面初始化一律延迟到 "$(document).ready" 之后，并先做三重守卫：
+ *   ① 本页面里到底有没有 #sheetTable —— 本文件也被 AutoMackJava*.html、
+ *      AutoMakeJavaCodeMenu.html 等页面顺带引用（那些页面没有这张表，不需要这套 UI）；
+ *   ② URL 上有没有 guid —— 没有 guid 就没有缓存键，旧代码会把参数写到 key="" 上；
+ *   ③ 取到的参数是不是"非空数组" —— 旧代码会把 undefined 序列化成字符串 "undefined"
+ *      写进 sessionStorage，下次进页面 JSON.parse("undefined") 直接抛错，脏数据一直留着。
+ * 任何一关不过就安静退出（只在本页面给出友好提示），绝不打断引用方自己的脚本。
+ * ================================================================== */
 
-var MainParam;// = JSON.parse($$LG('MainParam'));
+var MainParam;                 // 页面参数（对象数组），由 resolveMainParam() 赋值
+var HAS_SHEET_HOST = false;    // 本页面是否真的是 Sheet 表格页（有 #sheetTable 才是）
+var sheet;
 
-
-if (sessionStorage.getItem(uniqueId) !== null) {
-    MainParam = JSON.parse(sessionStorage.getItem(uniqueId));
-    MainParamInit();
-    $(document).ready(function () {
-        SheetInit();
-    });
-} else {
-    MainParam = window.opener ? window.opener.ParentMenuMainParam : undefined;
-    console.log(MainParam);
-    sessionStorage.setItem(uniqueId, JSON.stringify(MainParam) );
-    //MainParam = JSON.parse(d1.data);
-    MainParamInit();
-    $(document).ready(function () {
-        SheetInit();
-    });
-
-
+/* URL 上的 guid（没有 URLSearchParams 的老浏览器直接当没有） */
+function getQueryGuid() {
+    try {
+        return new URLSearchParams(window.location.search).get("guid") || "";
+    } catch (e) {
+        return "";
+    }
 }
+
+/* 读 sessionStorage 里的参数：脏数据 / 被别的页面写坏一律当"没有"，并顺手清掉 */
+function readMainParamFromSession(guid) {
+    if (!guid) return null;
+    var raw = null;
+    try {
+        raw = sessionStorage.getItem(guid);
+    } catch (e) {
+        return null;                                  // 隐私模式 / 存储被禁用
+    }
+    if (!raw || raw === "undefined" || raw === "null") return null;
+    var obj;
+    try {
+        obj = JSON.parse(raw);
+    } catch (e) {
+        console.warn("[Sheet] sessionStorage[" + guid + "] 不是合法 JSON，已清除：", raw);
+        try { sessionStorage.removeItem(guid); } catch (e2) { }
+        return null;
+    }
+    return (Array.isArray(obj) && obj.length) ? obj : null;
+}
+
+/* 写：只写"非空数组"，绝不把 undefined / null 序列化进缓存 */
+function writeMainParamToSession(guid, param) {
+    if (!guid || !Array.isArray(param) || !param.length) return false;
+    try {
+        sessionStorage.setItem(guid, JSON.stringify(param));
+        return true;
+    } catch (e) {
+        console.warn("[Sheet] 写 sessionStorage 失败（隐私模式 / 超配额）", e);
+        return false;
+    }
+}
+
+/* 参数来源：sessionStorage（同一 guid 重新进入） → opener.ParentMenuMainParam（首次打开） */
+function resolveMainParam() {
+    var guid = getQueryGuid();
+    var cached = readMainParamFromSession(guid);
+    if (cached) return cached;
+
+    var fromOpener = window.opener ? window.opener.ParentMenuMainParam : null;
+    if (Array.isArray(fromOpener) && fromOpener.length) {
+        writeMainParamToSession(guid, fromOpener);
+        return fromOpener;
+    }
+    return null;
+}
+
+/* 统一的非阻塞提示：写页头的 #msg（其它菜单页也是这么用的）+ 控制台 + 调试条，
+   不再用 alert 阻塞脚本（S11 / E4）。 */
+function showSheetError(msg, err) {
+    var text = String(msg || "");
+    if (err) text += "：" + (err.message ? err.message : String(err));
+    console.error("[Sheet] " + text, err || "");
+    logToScreen(text);
+    var jqMsg = $("#msg");
+    if (jqMsg.length) jqMsg.text(text).css("color", "#c00");
+}
+
+$(document).ready(function () {
+    HAS_SHEET_HOST = !!document.getElementById("sheetTable");
+    if (!HAS_SHEET_HOST) return;            // 被别的页面顺带引用：不读参数、不碰 DOM
+
+    MainParam = resolveMainParam();
+    if (!MainParam || !MainParam.length) {
+        // HideLoading() 内部直接取 #loading.style，元素不在就会抛，所以先判存在
+        if (document.getElementById("loading")) HideLoading();
+        showSheetError("没有取到页面参数：请从菜单页用 window.open('...?guid=xxx') 打开，且父页需先设置 ParentMenuMainParam");
+        return;
+    }
+
+    MainParamInit();
+    SheetInit();
+});
 
 
 
@@ -83,8 +206,6 @@ if (sessionStorage.getItem(uniqueId) !== null) {
 //});
 
 
-
-var sheet;
 
 function SheetInit() {
 
@@ -130,10 +251,15 @@ function SheetInit() {
                 G_user_id = MainParam[i].G_user_id;
                 G_DB_TABLE_NAME = MainParam[i].G_DB_TABLE_NAME;
                 G_IsNoUpd = MainParam[i].G_IsNoUpd;
-                G_SHOW_COLS = MainParam[i].G_SHOW_COLS;
+                // A1：参数缺省时给合法默认值（G_SHOW_COLS 必须是数组，否则后面 .length 抛 TypeError）
+                G_SHOW_COLS = Array.isArray(MainParam[i].G_SHOW_COLS) ? MainParam[i].G_SHOW_COLS : [];
                 G_DelAll_DB_Data_Btn = MainParam[i].G_DelAll_DB_Data_Btn;
                 G_btnMakeKariPlan = false;
-                G_o_columns = MainParam[i].G_o_columns;
+                // A3：固定条件必须按"当前页签"重新设置（旧代码只在初始化时取第 0 个页签，
+                //     切到页签 B 还在用 A 的条件）；对象形态 { 列名: 值 } 在这里一并归一化成数组
+                G_FixWhere = normalizeFixWhere(MainParam[i].G_FixWhere);
+                // A1：G_o_columns 必须是对象，否则后面 sheet.o_columns[列名] 取属性会抛 TypeError
+                G_o_columns = (MainParam[i].G_o_columns && typeof MainParam[i].G_o_columns === "object" && !Array.isArray(MainParam[i].G_o_columns)) ? MainParam[i].G_o_columns : {};
                 if (MainParam[i].btnMakeKariPlan != undefined) {
                     if (MainParam[i].btnMakeKariPlan) {
                         G_btnMakeKariPlan = true;
@@ -313,10 +439,16 @@ function SheetInit() {
 
         ShowLoading();
         setTimeout(() => {
-
-            UpdateData(false);
-            // 隐藏加载动画
-            HideLoading();
+            // A2：更新过程中任何一步抛异常（类型校验、WebMethod 通信、BindData 重画…）都不能让
+            //     遮罩留在画面上 —— 用 try/catch/finally 包住，异常记日志 + 页头提示，finally 里一定关遮罩。
+            try {
+                UpdateData(false);
+            } catch (e) {
+                showSheetError("更新失败", e);
+            } finally {
+                // 隐藏加载动画（成功 / 校验不过 / 抛异常 都要执行）
+                HideLoading();
+            }
         }, 500);
 
         /*     setTimeout(function () { UpdateData(); }, 100);*/
@@ -358,19 +490,11 @@ function SheetInit() {
                     return false;
                 }
 
-                if (arrTableInfo[i].DataLength > 0 && arrTableInfo[i].DataLength < value.length
-                    && arrTableInfo[i].DataType != "datetime"
-                    && arrTableInfo[i].DataType != "datetime2"
-                    && arrTableInfo[i].DataType != "date"
-                    && arrTableInfo[i].DataType != "int"
-                    && arrTableInfo[i].DataType != "smallint"
-                    && arrTableInfo[i].DataType != "smalldatetime"
-                    && arrTableInfo[i].DataType != "smallmoney"
-                    && arrTableInfo[i].DataType != "tinyint"
-                    && arrTableInfo[i].DataType != "numeric"
-
-                ) {
-                    alert(r + "行目，" + c + "列：最大长度是" + arrTableInfo[i].DataLength + "值长度是：" + value.length + "[" + value + "]");
+                // A2：长度校验只对"字符串类"列做，且只比字符数（数值/日期/二进制的 DataLength 与字符数无关）。
+                //     原来的写法把 11 个类型逐个用 != 排除，漏一个就误判；现在由 charLimitOf() 统一判断。
+                var maxLen = charLimitOf(arrTableInfo[i].DataType, arrTableInfo[i].DataLength);
+                if (maxLen > 0 && String(value).length > maxLen) {
+                    alert(r + "行目，" + c + "列：最大长度是" + maxLen + "值长度是：" + String(value).length + "[" + value + "]");
                     setTimeout(function () {
                         sheet.cells[[r, c].join("-")].ele.click();
                     }, 100);
@@ -409,6 +533,26 @@ function SheetInit() {
     }
 
 
+    /* ------------------------------------------------------------------
+     * A11：页签跳转（计划三按钮用）
+     *   旧代码直接 $("#" + 表名).click()：目标页签不在 MainParam 数组里时，
+     *   jQuery 一个元素都选不中，click() 什么也不做 —— 而调用前已经 ShowLoading()，
+     *   这条分支上又没人 HideLoading()，画面就永久转圈，只能刷新页面。
+     *   这里先确认页签存在：不存在 → 关遮罩 + 明确提示；存在 → 交给页签的 click
+     *   处理（它内部会 ShowLoading()/HideLoading() 并重新取数）。
+     * ------------------------------------------------------------------ */
+    function jumpToTab(tabName) {
+        var $tab = $("#" + tabName);
+        if ($tab.length === 0) {
+            HideLoading();
+            alert("跳转失败：本页面没有【" + tabName + "】页签。\r\n请确认父页面传给 MainParam 的表一览里包含这张表。");
+            return false;
+        }
+        $tab.click();
+        return true;
+    }
+
+
     $("#btnExcel").click(async function (event) {
         setTimeout(() => {
             OutputExcel();
@@ -418,53 +562,79 @@ function SheetInit() {
 
     function OutputExcel() {
 
+        // A10：表头与数据行必须共用同一份"列索引"。
+        //   旧代码表头按 G_SHOW_COLS 过滤、数据行却按 arrTableInfo 全列写，
+        //   一旦设置了 G_SHOW_COLS，导出的表头就会和数据列错位。
+        var colIdx = [];
+        for (let i = 0; i <= arrTableInfo.length - 1; i++) {
+            if (G_SHOW_COLS.length > 0 && !G_SHOW_COLS.includes(arrTableInfo[i].ColumnName)) continue;
+            colIdx.push(i);
+        }
+
         var arrRs = [];
 
+        // 表头
         arrRs.push("<tr>");
-        for (let i = 0; i <= arrTableInfo.length - 1; i++) {
-            if (G_SHOW_COLS.length > 0 && !G_SHOW_COLS.includes(arrTableInfo[i].ColumnName)) {
+        for (let k = 0; k <= colIdx.length - 1; k++) {
+            let i = colIdx[k];
+            arrRs.push("<td>");
+            if (i <= TABLE_COLUMNS_NAME.length - 1) {
+                arrRs.push(TABLE_COLUMNS_NAME[i]);
             } else {
-                arrRs.push("<td>");
-                if (i <= TABLE_COLUMNS_NAME.length - 1) {
-                    arrRs.push(TABLE_COLUMNS_NAME[i]);
-                } else {
-                    arrRs.push(GetColKanjiNameByEn(arrTableInfo[i].ColumnName));
-                }
-                arrRs.push("</td>");
+                arrRs.push(GetColKanjiNameByEn(arrTableInfo[i].ColumnName));
             }
+            arrRs.push("</td>");
         }
         arrRs.push("</tr>");
 
 
+        // 数据行（列索引与表头完全一致）
         for (let r = 1; r <= arrTableData.length; r++) {
             arrRs.push("<tr>");
-            for (let c = 1; c <= arrTableInfo.length; c++) {
+            for (let k = 0; k <= colIdx.length - 1; k++) {
+                let columnName = arrTableInfo[colIdx[k]].ColumnName;
+                let val = arrTableData[r - 1]["" + columnName + ""];
                 arrRs.push("<td>");
-                arrRs.push(arrTableData[r - 1]["" + arrTableInfo[c - 1].ColumnName + ""]);
+                arrRs.push(val == null ? "" : val);
                 arrRs.push("</td>");
             }
             arrRs.push("</tr>");
         }
 
+        // A10：导出内容 = 当前网格里显示的这一页。想要"全量导出"，
+        //   把每页条数切到 0（全部）再导，而不是拿当前页假装全量。
+        var totalCnt = Number(msCount);
+        if (!isNaN(totalCnt) && arrTableData.length < totalCnt) {
+            logToScreen("[导出] 仅当前页 " + arrTableData.length + " / 全表 " + totalCnt + " 行；"
+                + "如需全量导出，请把每页条数切到 0（全部）后再导出");
+        }
 
 
 
-        $("#tblExcel")[0].innerHTML = arrRs.join("");
 
+        // A10：导出必须收尾 —— 成功还是抛错都要清空并隐藏 #tblExcel，
+        //      否则上一次的内容会留在页面底部（它常态应该是隐藏的空表）。
+        try {
+            $("#tblExcel")[0].innerHTML = arrRs.join("");
 
-        //表格添加到EXCEL
-        $("#tblExcel").table2excel({
-            exclude: ".noExl",
-            name: "Excel Document Name",
-            filename: GetTableKanjiNameByEn(G_DB_TABLE_NAME) + "_" + new Date().toISOString().replace(/[\-\:\.]/g, "") + ".xls",
-            fileext: ".xls",
-            exclude_img: true,
-            exclude_links: true,
-            exclude_inputs: true,
-            preserveColors: true
-        });
-        //清空表格
-        $("#tblExcel").html("");
+            //表格添加到EXCEL
+            $("#tblExcel").table2excel({
+                exclude: ".noExl",
+                name: "Excel Document Name",
+                filename: GetTableKanjiNameByEn(G_DB_TABLE_NAME) + "_" + new Date().toISOString().replace(/[\-\:\.]/g, "") + ".xls",
+                fileext: ".xls",
+                exclude_img: true,
+                exclude_links: true,
+                exclude_inputs: true,
+                preserveColors: true
+            });
+        } catch (e) {
+            console.error("[导出] 生成 Excel 失败", e);
+            alert("导出失败：" + ((e && e.message) ? e.message : e));
+        } finally {
+            //清空表格 + 隐藏
+            $("#tblExcel").html("").hide();
+        }
 
         return true;
     }
@@ -589,7 +759,8 @@ function SheetInit() {
             arrTableInfoAndData = WebMethod("WebService_MsSqlserver", "GetPlanHan",
                 JSON.stringify({ DbKey: DbKey }));
             if (confirm("假计划制作完成。是否跳转到【假计划】页查看")) {
-                $("#m_chk_plan_gnfm_new_kari").click();
+                // A11：页签不存在时必须关掉遮罩，否则画面永久转圈
+                jumpToTab("m_chk_plan_gnfm_new_kari");
             } else {
                 // 隐藏加载动画
                 HideLoading();
@@ -611,7 +782,8 @@ function SheetInit() {
                 JSON.stringify({ DbKey: DbKey, user_id: G_user_id }));
             if (confirm("计划制作完成。是否跳转到【计划】页查看")) {
 
-                $("#m_chk_plan_gnfm_new").click();
+                // A11：页签不存在时必须关掉遮罩，否则画面永久转圈
+                jumpToTab("m_chk_plan_gnfm_new");
 
             } else {
                 // 隐藏加载动画
@@ -630,7 +802,9 @@ function SheetInit() {
         ShowLoading();
         setTimeout(() => {
 
-            if (!UpdateData(true)) return false;
+            // A11：校验/更新失败时 UpdateData() 返回 false，旧代码直接 return false，
+            //      遮罩留在画面上；这里补一次 HideLoading()。
+            if (!UpdateData(true)) { HideLoading(); return false; }
 
             arrTableInfoAndData = WebMethod("WebService_MsSqlserver", "GetPlanHan",
                 JSON.stringify({ DbKey: DbKey }));
@@ -638,7 +812,8 @@ function SheetInit() {
             arrTableInfoAndData = WebMethod("WebService_MsSqlserver", "SetKariToRealPlan",
                 JSON.stringify({ DbKey: DbKey, user_id: G_user_id }));
 
-            $("#m_chk_plan_gnfm_new").click();
+            // A11：页签不存在时必须关掉遮罩，否则画面永久转圈
+            jumpToTab("m_chk_plan_gnfm_new");
 
             //HideLoading();
 
@@ -651,41 +826,100 @@ function SheetInit() {
 
 
 
+    /* ------------------------------------------------------------------
+     * A2：值类型校验
+     *   旧实现的三个坑：
+     *     ① 只覆盖 int/float/decimal/numeric/varchar/nvarchar/char/nchar/datetime/bit，
+     *        其余类型（bigint/smallint/date/datetime2/money/uniqueidentifier/text…）走
+     *        default 分支 throw —— UpdateData() 的循环没有 try，一点【更新】整段中断，
+     *        遮罩永远不关，用户只看到"点了没反应"。现在：未知类型一律放行（DB 会给出真正的错）。
+     *     ② bit 分支对 value 调 toLowerCase()，后端把 bit 返回成 true/false 时直接 TypeError。
+     *     ③ char/nchar 写死 value.length === 1，char(5)/nchar(20) 列永远填不进去；
+     *        长度应该由 charLimitOf() + DataLength 校验，这里只判类型。
+     *   注意：本函数必须"自包含"（不引用外部变量/函数），因为测试台
+     *   （_test/test-cases.js S05~S09）会把这段源码整段抽出来 new Function 后直接调用。
+     * ------------------------------------------------------------------ */
     function validateValue(dataType, value) {
-        if (value == "") return true;
-        switch (dataType.toLowerCase()) {
-            case 'int':
-                // 检查是否为整数
-                return Number.isInteger(Number(value));
+        if (value === "" || value == null) return true;      // 空值交给主键 / 非空 / 长度校验处理
 
-            case 'float':
-            case 'decimal':
-            case 'numeric':
-                // 检查是否为浮点数
-                return !isNaN(value) && (value + '').trim() !== '';
+        var s = String(value).trim();
+        var t = String(dataType == null ? "" : dataType).toLowerCase().split("(")[0].trim();
 
-            case 'varchar':
-            case 'nvarchar':
-                // 检查是否为字符串（可以为空）
-                return typeof value === 'string';
+        function isInt(min, max) {
+            if (!/^[+-]?\d+$/.test(s)) return false;
+            var n = Number(s);
+            return n >= min && n <= max;
+        }
 
+        switch (t) {
+            /* 字符串类：能转成字符串就能存，长度见 charLimitOf() */
             case 'char':
             case 'nchar':
-                // 检查是否为固定长度字符串（这里假设长度为1）
-                return typeof value === 'string' && value.length === 1;
+            case 'varchar':
+            case 'nvarchar':
+            case 'text':
+            case 'ntext':
+            case 'xml':
+                return true;
 
-            case 'datetime':
-                // 检查是否为有效的日期时间
-                const date = new Date(value);
-                return !isNaN(date.getTime());
+            case 'tinyint':
+                return isInt(0, 255);
+
+            case 'smallint':
+                return isInt(-32768, 32767);
+
+            case 'int':
+                return isInt(-2147483648, 2147483647);
+
+            case 'bigint':
+                return /^[+-]?\d+$/.test(s);
+
+            case 'decimal':
+            case 'numeric':
+            case 'money':
+            case 'smallmoney':
+            case 'float':
+            case 'real':
+                return /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s);
 
             case 'bit':
-                // 检查是否为布尔值（0或1）
-                return value === '0' || value === '1' || value.toLowerCase() === 'true' || value.toLowerCase() === 'false';
+                // 后端可能给 true/false/1/0/'1'/'0'/'true'/'false'，统统按字符串比对（不再对 value 直接 toLowerCase）
+                return /^(0|1|true|false)$/i.test(s);
+
+            case 'date':
+            case 'datetime':
+            case 'datetime2':
+            case 'smalldatetime':
+            case 'datetimeoffset': {
+                // ASP.NET 的 JSON 日期（"\/Date(1714528800000)\/"）也直接认：格式由后端保证
+                if (/^\/?Date\(-?\d+\)\/?$/.test(s)) return true;
+                // 支持 yyyy-MM-dd / yyyy/MM/dd，时间部分可省略（也接受后端返回的 2024-05-01T10:00:00）
+                var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})([ T](\d{1,2}):(\d{2})(:(\d{2})(\.\d{1,7})?)?)?$/.exec(s);
+                if (!m) return false;
+                var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+                if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+                var dt = new Date(y, mo - 1, d, Number(m[5] || 0), Number(m[6] || 0), Number(m[8] || 0));
+                // 回读校验，挡掉 2024-02-30 / 25:00 这类"格式对但日期不存在"的值
+                return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+            }
+
+            case 'time':
+                return /^([01]?\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,7})?)?$/.test(s);
+
+            case 'uniqueidentifier':
+                return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+
+            /* 二进制列在画面上基本不改，这里放行（真要改由 DB 报错） */
+            case 'binary':
+            case 'varbinary':
+            case 'image':
+            case 'timestamp':
+            case 'rowversion':
+                return true;
 
             default:
-                // 不支持的类型
-                throw new Error(`Unsupported data type: ${dataType}`);
+                // ★ 未知 / 新增类型一律放行：绝不再 throw（throw 会让整次更新中断、遮罩不关）
+                return true;
         }
     }
 
@@ -697,8 +931,12 @@ function SheetInit() {
             whereObjs.push([$(this).attr("ColumnName"), $(this).val()]);
         });
 
+        // A3：G_FixWhere 已由 normalizeFixWhere() 归一化成 [{name, value}]；这里再挡一次非法项，
+        //     避免 name 为空的条件被拼进 SQL（旧代码直接按下标取属性，对象形态会得到 undefined）
         for (let i = 0; i <= G_FixWhere.length - 1; i++) {
-            whereObjs.push([G_FixWhere[i].name, G_FixWhere[i].value]);
+            var fixWhere = G_FixWhere[i];
+            if (!fixWhere || !fixWhere.name) continue;
+            whereObjs.push([fixWhere.name, fixWhere.value]);
         }
 
 

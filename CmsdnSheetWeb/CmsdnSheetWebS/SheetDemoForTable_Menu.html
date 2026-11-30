@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SheetDemoForTable 调用页（父页）</title>
+    <!--
+      调用页（父页）：
+        打开本页 → 自动组装 MainParam（DbKey / 表名 / 页大小 …）
+                 → 写 sessionStorage[guid] + window.ParentMenuMainParam
+                 → 在下方 iframe 里加载 SheetDemoForTable.html?guid=xxx
+      目标连接（由服务端按 DbKey 解析，前端不接触密码）：
+        Data Source=10.160.200.39; Initial Catalog=sapfront_if_cooperation;
+        Persist Security Info=True; User ID=sa; Password=****;
+      目标表：m_temp
+      ⚠ 必须通过 IIS / Visual Studio 以 http:// 方式访问，不能直接双击（file://）；
+        子页需要和 WebService_MsSqlserver.asmx 同站点才能取到数据。
+    -->
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: "Microsoft YaHei", "Meiryo", sans-serif;
+            font-size: 13px;
+            color: #333;
+            background: #eef1f5;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ---------- 上部：参数区 ---------- */
+        header.launcher {
+            flex: 0 0 auto;
+            padding: 8px 12px 6px 12px;
+            background: linear-gradient(#fdfdfd, #e7ecf2);
+            border-bottom: 2px solid #98c46b;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+        }
+
+        .launcher .line {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 3px 0;
+        }
+
+        .launcher .title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #2c4a1a;
+        }
+
+        .launcher .badge {
+            font-size: 11px;
+            font-weight: normal;
+            color: #fff;
+            background: #6a9b2f;
+            border-radius: 9px;
+            padding: 1px 8px;
+        }
+
+        .launcher label {
+            white-space: nowrap;
+        }
+
+        .launcher input[type=text],
+        .launcher select {
+            font-size: 13px;
+            height: 24px;
+            border: 1px solid #b3bcc6;
+            border-radius: 3px;
+            padding: 0 4px;
+            background: #fff;
+        }
+
+        .launcher input[type=text]:focus,
+        .launcher select:focus {
+            outline: 2px solid #a8d162;
+        }
+
+        .launcher button {
+            font-size: 13px;
+            height: 26px;
+            padding: 0 12px;
+            cursor: pointer;
+            border: 1px solid #9aa7b4;
+            border-radius: 3px;
+            background: linear-gradient(#ffffff, #dfe6ee);
+        }
+
+        .launcher button:hover {
+            background: linear-gradient(#ffffff, #cfdae6);
+        }
+
+        .launcher button.primary {
+            color: #fff;
+            font-weight: bold;
+            border-color: #5b8f22;
+            background: linear-gradient(#8cc63f, #6a9b2f);
+        }
+
+        .launcher button.primary:hover {
+            background: linear-gradient(#9ad24d, #78a937);
+        }
+
+        .launcher .conn {
+            color: #555;
+            font-size: 12px;
+        }
+
+        .launcher code {
+            background: #fff;
+            border: 1px solid #d5dbe2;
+            border-radius: 3px;
+            padding: 1px 5px;
+            color: #1a4f8a;
+            word-break: break-all;
+        }
+
+        .msg {
+            margin-left: auto;
+            font-size: 12px;
+            max-width: 46vw;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .msg.ok {
+            color: #2c6e0f;
+        }
+
+        .msg.err {
+            color: #b3251c;
+            font-weight: bold;
+        }
+
+        /* ---------- 下部：子页预览 ---------- */
+        main.preview {
+            flex: 1 1 auto;
+            min-height: 0;
+            background: #fff;
+        }
+
+        main.preview iframe {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="launcher">
+        <div class="line">
+            <span class="title">SheetDemoForTable 调用页</span>
+            <span class="badge">父页 / 菜单页</span>
+            <span id="msg" class="msg"></span>
+        </div>
+
+        <div class="line">
+            <label>DbKey
+                <input type="text" id="inpDbKey" value="sapfront_if_cooperation_39" size="26" />
+            </label>
+            <label>表名
+                <input type="text" id="inpTable" value="m_temp" size="16" />
+            </label>
+            <label>页大小
+                <select id="selPageSize">
+                    <option>0</option>
+                    <option>30</option>
+                    <option selected>100</option>
+                    <option>200</option>
+                    <option>500</option>
+                    <option>1000</option>
+                    <option>2000</option>
+                </select>
+            </label>
+            <label>模式
+                <select id="selMode">
+                    <option value="ro" selected>只读</option>
+                    <option value="rw">可编辑</option>
+                </select>
+            </label>
+            <label>登录者
+                <input type="text" id="inpUserId" value="999999" size="8" />
+            </label>
+            <label><input type="checkbox" id="chkDelAll" /> 显示【删除DB所有数据】</label>
+
+            <button type="button" id="btnReload" class="primary">重新加载</button>
+            <button type="button" id="btnOpen">新窗口打开</button>
+            <button type="button" id="btnClearCache">清理参数缓存</button>
+        </div>
+
+        <div class="line conn">
+            <span>目标连接（服务端按 DbKey 解析，密码不出后端）：</span>
+            <code>Data Source=10.160.200.39; Initial Catalog=sapfront_if_cooperation; Persist Security Info=True; User ID=sa; Password=****;</code>
+            <span>目标表：</span><code>m_temp</code>
+        </div>
+    </header>
+
+    <main class="preview">
+        <iframe id="previewFrame" title="SheetDemoForTable" src="about:blank"></iframe>
+    </main>
+
+    <script src="SheetDemoForTable_Menu.js?ver=1.000"></script>
+</body>
+</html>

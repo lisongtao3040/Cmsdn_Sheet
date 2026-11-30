@@ -1,0 +1,245 @@
+/* TestCaseRunner.css - 测试台样式（独立，不依赖工程内其它 css） */
+:root {
+    --pass: #1a7f37;
+    --pass-bg: #e6f4ea;
+    --fail: #c62828;
+    --fail-bg: #fdecea;
+    --skip: #6b7280;
+    --skip-bg: #f1f3f5;
+    --run: #a16207;
+    --run-bg: #fef7e0;
+    --idle: #9aa0a6;
+    --line: #d7dbe0;
+    --ink: #202124;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 18px 22px 60px;
+    font-family: "Microsoft YaHei", "Meiryo", Consolas, Arial, sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+    background: #f7f8fa;
+}
+
+h1 {
+    font-size: 20px;
+    margin: 0 0 6px;
+}
+
+h1 .tag {
+    font-size: 12px;
+    font-weight: normal;
+    background: #e8eaed;
+    border-radius: 10px;
+    padding: 2px 8px;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+
+.lead {
+    margin: 0 0 14px;
+    color: #5f6368;
+}
+
+.card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+}
+
+.cfg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+}
+
+.cfg label {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    color: #5f6368;
+    gap: 4px;
+}
+
+.cfg input[type="text"] {
+    min-width: 260px;
+    padding: 5px 7px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+}
+
+.cfg .chk {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ink);
+    padding-bottom: 6px;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+button {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 8px 16px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+}
+
+button:hover { background: #f1f3f5; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+button.primary {
+    background: #1a73e8;
+    border-color: #1a73e8;
+    color: #fff;
+    font-weight: bold;
+}
+
+button.primary:hover { background: #1765cc; }
+
+.summary {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.lamp {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: radial-gradient(circle at 35% 30%, #fff8, transparent 60%), var(--idle);
+    box-shadow: 0 0 0 4px #fff, 0 0 14px 2px rgba(0, 0, 0, .18);
+    transition: background .2s;
+}
+
+.lamp.pass { background: radial-gradient(circle at 35% 30%, #fff8, transparent 60%), var(--pass); }
+.lamp.fail { background: radial-gradient(circle at 35% 30%, #fff8, transparent 60%), var(--fail); }
+
+.counts { font-size: 13px; line-height: 1.9; }
+.counts b { font-size: 18px; }
+.counts .c-pass { color: var(--pass); }
+.counts .c-fail { color: var(--fail); }
+.counts .c-skip { color: var(--skip); }
+
+.verdict { font-size: 16px; font-weight: bold; margin-left: auto; text-align: right; }
+.verdict.pass { color: var(--pass); }
+.verdict.fail { color: var(--fail); }
+
+.progress {
+    height: 6px;
+    background: #e8eaed;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 10px;
+}
+
+.progress > div {
+    height: 100%;
+    width: 0;
+    background: #1a73e8;
+    transition: width .15s;
+}
+
+/* ---------- 用例一览表 ---------- */
+table.cases {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 13px;
+}
+
+table.cases thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef1f5;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 8px;
+    text-align: left;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+table.cases td {
+    border-bottom: 1px solid #eceff1;
+    padding: 7px 8px;
+    vertical-align: top;
+}
+
+table.cases tbody tr:nth-child(even) { background: #fbfcfd; }
+
+table.cases td.no { width: 42px; color: #80868b; font-family: Consolas, monospace; }
+table.cases td.grp { width: 110px; white-space: nowrap; color: #5f6368; }
+table.cases td.name { width: 250px; }
+table.cases td.expect { width: 250px; color: #5f6368; }
+table.cases td.state { width: 76px; white-space: nowrap; }
+table.cases td.ms { width: 64px; text-align: right; color: #80868b; font-family: Consolas, monospace; white-space: nowrap; }
+table.cases td.detail { word-break: break-word; line-height: 1.5; }
+
+/* 行状态：绿灯/红灯 */
+tr.s-pass { background: var(--pass-bg) !important; box-shadow: inset 4px 0 0 var(--pass); }
+tr.s-fail { background: var(--fail-bg) !important; box-shadow: inset 4px 0 0 var(--fail); }
+tr.s-skip { background: var(--skip-bg) !important; box-shadow: inset 4px 0 0 var(--skip); }
+tr.s-running { background: var(--run-bg) !important; box-shadow: inset 4px 0 0 var(--run); }
+
+tr.s-fail td.detail { color: #8c1d18; }
+
+.pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: bold;
+    color: #fff;
+    background: var(--idle);
+}
+
+.pill.pass { background: var(--pass); }
+.pill.fail { background: var(--fail); }
+.pill.skip { background: var(--skip); }
+.pill.running { background: var(--run); }
+
+.foot {
+    margin-top: 14px;
+    font-size: 12px;
+    color: #5f6368;
+    line-height: 1.8;
+}
+
+.foot code {
+    background: #eef1f5;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: Consolas, monospace;
+}
+
+.banner-err {
+    display: none;
+    background: var(--fail-bg);
+    border: 1px solid #f5c6c2;
+    color: #8c1d18;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+}

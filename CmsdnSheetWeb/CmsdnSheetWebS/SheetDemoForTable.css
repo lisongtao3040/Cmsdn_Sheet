@@ -205,3 +205,9 @@
         transform: rotate(360deg);
     }
 }
+
+/* A10：#tblExcel 只是导出 Excel 用的中转表（JS 先写内容、交给 table2excel、再清空），
+   常态必须是隐藏的空表，否则页面底部会一直挂着一张空表格。 */
+#tblExcel {
+    display: none;
+}
