@@ -1,0 +1,181 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="3.0" xmlns:edmx="http://schemas.microsoft.com/ado/2009/11/edmx">
+  <!-- EF Runtime content -->
+  <edmx:Runtime>
+    <!-- SSDL content -->
+    <edmx:StorageModels>
+    <Schema Namespace="GKL_SHEETModel.Store" Provider="System.Data.SqlClient" ProviderManifestToken="2008" Alias="Self" xmlns:store="http://schemas.microsoft.com/ado/2007/12/edm/EntityStoreSchemaGenerator" xmlns:customannotation="http://schemas.microsoft.com/ado/2013/11/edm/customannotation" xmlns="http://schemas.microsoft.com/ado/2009/11/edm/ssdl">
+        <!--生成过程中发现错误:
+警告 6002: 表/视图“ZX_CHK.dbo.m_noChange”未定义主键。已推断出该键，并将定义创建为只读的表/视图。-->
+        <EntityType Name="m_noChange">
+          <Key>
+            <PropertyRef Name="zhixiangCD" />
+          </Key>
+          <Property Name="zhixiangCD" Type="nvarchar" MaxLength="30" Nullable="false" />
+        </EntityType>
+        <EntityType Name="M_sizeCaculate">
+          <Key>
+            <PropertyRef Name="sapxingfan" />
+            <PropertyRef Name="sizeType" />
+            <PropertyRef Name="caculateIndexNo" />
+          </Key>
+          <Property Name="xingfan" Type="nvarchar" MaxLength="35" Nullable="false" />
+          <Property Name="sapxingfan" Type="nvarchar" MaxLength="35" Nullable="false" />
+          <Property Name="sizeType" Type="nvarchar" MaxLength="35" Nullable="false" />
+          <Property Name="caculateIndexNo" Type="int" Nullable="false" />
+          <Property Name="caculateCondition" Type="nvarchar" MaxLength="50" Nullable="false" />
+          <Property Name="CaculateFormlua" Type="nvarchar" MaxLength="50" Nullable="false" />
+          <Property Name="updateDate" Type="datetime" />
+          <Property Name="deleteFlag" Type="varchar" MaxLength="2" />
+        </EntityType>
+        <!--生成过程中发现错误:
+警告 6002: 表/视图“ZX_CHK.dbo.M_zhibanForChange”未定义主键。已推断出该键，并将定义创建为只读的表/视图。-->
+        <EntityType Name="M_zhibanForChange">
+          <Key>
+            <PropertyRef Name="chID" />
+            <PropertyRef Name="zhibanCD" />
+            <PropertyRef Name="W" />
+            <PropertyRef Name="L" />
+            <PropertyRef Name="deleteflag" />
+          </Key>
+          <Property Name="chID" Type="int" StoreGeneratedPattern="Identity" Nullable="false" />
+          <Property Name="yezhe" Type="nvarchar" MaxLength="50" />
+          <Property Name="zhibanCD" Type="nvarchar" MaxLength="50" Nullable="false" />
+          <Property Name="W" Type="int" Nullable="false" />
+          <Property Name="L" Type="int" Nullable="false" />
+          <Property Name="T" Type="int" />
+          <Property Name="sortID" Type="int" />
+          <Property Name="deleteflag" Type="varchar" MaxLength="2" Nullable="false" />
+        </EntityType>
+        <EntityContainer Name="GKL_SHEETModelStoreContainer">
+          <EntitySet Name="M_sizeCaculate" EntityType="Self.M_sizeCaculate" Schema="dbo" store:Type="Tables" />
+          <EntitySet Name="m_noChange" EntityType="Self.m_noChange" store:Type="Tables" store:Schema="dbo">
+            <DefiningQuery>SELECT 
+    [m_noChange].[zhixiangCD] AS [zhixiangCD]
+    FROM [dbo].[m_noChange] AS [m_noChange]</DefiningQuery>
+          </EntitySet>
+          <EntitySet Name="M_zhibanForChange" EntityType="Self.M_zhibanForChange" store:Type="Tables" store:Schema="dbo">
+            <DefiningQuery>SELECT 
+    [M_zhibanForChange].[chID] AS [chID], 
+    [M_zhibanForChange].[yezhe] AS [yezhe], 
+    [M_zhibanForChange].[zhibanCD] AS [zhibanCD], 
+    [M_zhibanForChange].[W] AS [W], 
+    [M_zhibanForChange].[L] AS [L], 
+    [M_zhibanForChange].[T] AS [T], 
+    [M_zhibanForChange].[sortID] AS [sortID], 
+    [M_zhibanForChange].[deleteflag] AS [deleteflag]
+    FROM [dbo].[M_zhibanForChange] AS [M_zhibanForChange]</DefiningQuery>
+          </EntitySet>
+        </EntityContainer>
+      </Schema></edmx:StorageModels>
+    <!-- CSDL content -->
+    <edmx:ConceptualModels>
+      <Schema Namespace="GKL_SHEETModel" Alias="Self" annotation:UseStrongSpatialTypes="false" xmlns:annotation="http://schemas.microsoft.com/ado/2009/02/edm/annotation" xmlns:customannotation="http://schemas.microsoft.com/ado/2013/11/edm/customannotation" xmlns="http://schemas.microsoft.com/ado/2009/11/edm">
+        <EntityContainer Name="GKL_SHEETEntities" annotation:LazyLoadingEnabled="true">
+          <EntitySet Name="M_zhibanForChange" EntityType="GKL_SHEETModel.M_zhibanForChange" />
+          <EntitySet Name="M_sizeCaculate" EntityType="GKL_SHEETModel.M_sizeCaculate" />
+          <EntitySet Name="m_noChange" EntityType="GKL_SHEETModel.m_noChange" />
+        </EntityContainer>
+        <EntityType Name="M_zhibanForChange">
+          <Key>
+            <PropertyRef Name="chID" />
+            <PropertyRef Name="zhibanCD" />
+            <PropertyRef Name="W" />
+            <PropertyRef Name="L" />
+            <PropertyRef Name="deleteflag" />
+          </Key>
+          <Property Name="chID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+          <Property Name="yezhe" Type="String" MaxLength="50" FixedLength="false" Unicode="true" />
+          <Property Name="zhibanCD" Type="String" Nullable="false" MaxLength="50" FixedLength="false" Unicode="true" />
+          <Property Name="W" Type="Int32" Nullable="false" />
+          <Property Name="L" Type="Int32" Nullable="false" />
+          <Property Name="T" Type="Int32" />
+          <Property Name="sortID" Type="Int32" />
+          <Property Name="deleteflag" Type="String" Nullable="false" MaxLength="2" FixedLength="false" Unicode="false" />
+        </EntityType>
+        <EntityType Name="M_sizeCaculate">
+          <Key>
+            <PropertyRef Name="sapxingfan" />
+            <PropertyRef Name="sizeType" />
+            <PropertyRef Name="caculateIndexNo" />
+          </Key>
+          <Property Name="xingfan" Type="String" Nullable="false" MaxLength="35" FixedLength="false" Unicode="true" />
+          <Property Name="sapxingfan" Type="String" Nullable="false" MaxLength="35" FixedLength="false" Unicode="true" />
+          <Property Name="sizeType" Type="String" Nullable="false" MaxLength="35" FixedLength="false" Unicode="true" />
+          <Property Name="caculateIndexNo" Type="Int32" Nullable="false" />
+          <Property Name="caculateCondition" Type="String" Nullable="false" MaxLength="50" FixedLength="false" Unicode="true" />
+          <Property Name="CaculateFormlua" Type="String" Nullable="false" MaxLength="50" FixedLength="false" Unicode="true" />
+          <Property Name="updateDate" Type="DateTime" Precision="3" />
+          <Property Name="deleteFlag" Type="String" MaxLength="2" FixedLength="false" Unicode="false" />
+        </EntityType>
+        <EntityType Name="m_noChange">
+          <Key>
+            <PropertyRef Name="zhixiangCD" />
+          </Key>
+          <Property Name="zhixiangCD" Type="String" Nullable="false" MaxLength="30" FixedLength="false" Unicode="true" />
+        </EntityType>
+      </Schema>
+    </edmx:ConceptualModels>
+    <!-- C-S mapping content -->
+    <edmx:Mappings>
+      <Mapping Space="C-S" xmlns="http://schemas.microsoft.com/ado/2009/11/mapping/cs">
+        <EntityContainerMapping StorageEntityContainer="GKL_SHEETModelStoreContainer" CdmEntityContainer="GKL_SHEETEntities">
+          <EntitySetMapping Name="M_zhibanForChange">
+            <EntityTypeMapping TypeName="GKL_SHEETModel.M_zhibanForChange">
+              <MappingFragment StoreEntitySet="M_zhibanForChange">
+                <ScalarProperty Name="deleteflag" ColumnName="deleteflag" />
+                <ScalarProperty Name="sortID" ColumnName="sortID" />
+                <ScalarProperty Name="T" ColumnName="T" />
+                <ScalarProperty Name="L" ColumnName="L" />
+                <ScalarProperty Name="W" ColumnName="W" />
+                <ScalarProperty Name="zhibanCD" ColumnName="zhibanCD" />
+                <ScalarProperty Name="yezhe" ColumnName="yezhe" />
+                <ScalarProperty Name="chID" ColumnName="chID" />
+              </MappingFragment>
+            </EntityTypeMapping>
+          </EntitySetMapping>
+          <EntitySetMapping Name="M_sizeCaculate">
+            <EntityTypeMapping TypeName="GKL_SHEETModel.M_sizeCaculate">
+              <MappingFragment StoreEntitySet="M_sizeCaculate">
+                <ScalarProperty Name="deleteFlag" ColumnName="deleteFlag" />
+                <ScalarProperty Name="updateDate" ColumnName="updateDate" />
+                <ScalarProperty Name="CaculateFormlua" ColumnName="CaculateFormlua" />
+                <ScalarProperty Name="caculateCondition" ColumnName="caculateCondition" />
+                <ScalarProperty Name="caculateIndexNo" ColumnName="caculateIndexNo" />
+                <ScalarProperty Name="sizeType" ColumnName="sizeType" />
+                <ScalarProperty Name="sapxingfan" ColumnName="sapxingfan" />
+                <ScalarProperty Name="xingfan" ColumnName="xingfan" />
+              </MappingFragment>
+            </EntityTypeMapping>
+          </EntitySetMapping>
+          <EntitySetMapping Name="m_noChange">
+            <EntityTypeMapping TypeName="GKL_SHEETModel.m_noChange">
+              <MappingFragment StoreEntitySet="m_noChange">
+                <ScalarProperty Name="zhixiangCD" ColumnName="zhixiangCD" />
+              </MappingFragment>
+            </EntityTypeMapping>
+          </EntitySetMapping>
+        </EntityContainerMapping>
+      </Mapping>
+    </edmx:Mappings>
+  </edmx:Runtime>
+  <!-- EF Designer content (DO NOT EDIT MANUALLY BELOW HERE) -->
+  <Designer xmlns="http://schemas.microsoft.com/ado/2009/11/edmx">
+    <Connection>
+      <DesignerInfoPropertySet>
+        <DesignerProperty Name="MetadataArtifactProcessing" Value="EmbedInOutputAssembly" />
+      </DesignerInfoPropertySet>
+    </Connection>
+    <Options>
+      <DesignerInfoPropertySet>
+        <DesignerProperty Name="ValidateOnBuild" Value="true" />
+        <DesignerProperty Name="EnablePluralization" Value="false" />
+        <DesignerProperty Name="IncludeForeignKeysInModel" Value="true" />
+        <DesignerProperty Name="UseLegacyProvider" Value="false" />
+        <DesignerProperty Name="CodeGenerationStrategy" Value="无" />
+      </DesignerInfoPropertySet>
+    </Options>
+    <!-- Diagram content (shape and connector positions) -->
+    <Diagrams></Diagrams>
+  </Designer>
+</edmx:Edmx>

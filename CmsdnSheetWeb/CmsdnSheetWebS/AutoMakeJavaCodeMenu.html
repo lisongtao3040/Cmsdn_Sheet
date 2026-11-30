@@ -1,0 +1,73 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>自动做成JAVA代码</title>
+    <!-- jquery -->
+    <script charset="utf-8" type="text/javascript" src="./Js/jquery-1.11.0.min.js"></script>
+    <!-- 参数编码用 -->
+    <script charset="utf-8" type="text/javascript" src="./Js/base64.js"></script>
+    <link rel="stylesheet" type="text/css" href="CSS/Editor.css" />
+    <script src="src-noconflict/ace.js" type="text/javascript" charset="utf-8"></script>
+    <script src="src-noconflict/ext-language_tools.js" type="text/javascript" charset="utf-8"></script>
+    <script src="TableInfo.js"></script>
+    <script src="Common.js"></script>
+    <script src="SheetDemoForTable.js"></script>
+
+    <link rel="stylesheet" type="text/css" href="AutoMakeJavaCodeMenu.css" />
+    <script src="AutoMakeJavaCodeMenu.js" type="text/javascript" charset="utf-8"></script>
+</head>
+<body>
+    <h1> 自动做成JAVA代码 </h1>
+    <h2>
+        ①查看数据源表是否已经存在的表【データソーステーブルが既に存在するかどうかを確認します】：
+    </h2>
+    <hr />
+
+    <input list="datalistTablesName" id="selectTablesName">
+    <datalist id="datalistTablesName">
+        <option value="Internet Explorer">
+        <option value="Firefox">
+        <option value="Chrome">
+        <option value="Opera">
+        <option value="Safari">
+    </datalist>
+    <h2>
+        ② 如果不存 自己用SQL创建新表 【存在しない場合は、SQLを使用して新しいテーブルを作成します。】：
+    </h2>
+    <hr />
+
+    <h3>
+        &nbsp;&nbsp;&nbsp;&nbsp;创建Java ServiceFacade 代码：(在下边写入创建表SQL，点执行按钮)
+        <br />【Java ServiceFacade コードを作成します (以下のテーブル作成 SQL を記述し、执行ボタンをクリックします)】<input type="button" value="执行" id="btnRunSql" />
+    </h3>
+
+    <pre id="code1" class="editor" style=" height: 400px; width: 100%; overflow: auto;border:1px solid #000;">
+    <textarea class="ace_text-input" style="width:100%;" id="tbxLeftArea">
+        </textarea>
+    </pre>
+
+    <h2>
+        ③ 登录表项目的汉字，可以不登录，如果不登录，生成代码不会有表项目的汉字注释
+
+    </h2>
+    <h3>
+       【テーブル項目の中国語文字をログインできます。ログインしない場合、生成されたコードにはテーブル項目の中国語文字注釈が含まれません。】：
+
+        <hr /><input type="button" value="优先1：テーブル項目漢字入力(根据Table名)" id="btnInputKanji" />
+              <input type="button" value="优先2：テーブル項目漢字入力(只根据项目名En)" id="btnInputKanjiOld" />
+
+    </h3>
+    <br />
+    <h2>
+        ④ 进入自动创建代码画面【自動コード作成画面に遷移】：
+        <hr />
+
+        <input type="button" value="DomainCode SQL" id="btnAutoMakeJavaDomainCode" />
+
+
+
+        <!--<input type="button" value="ServiceFacade" id="btnAutoMakeJavaServiceFacade" />-->
+    </h2>
+</body>
+</html>

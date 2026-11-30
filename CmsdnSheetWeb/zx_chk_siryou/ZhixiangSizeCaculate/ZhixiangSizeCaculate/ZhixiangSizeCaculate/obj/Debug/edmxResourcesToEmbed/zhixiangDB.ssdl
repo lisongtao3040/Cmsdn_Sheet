@@ -1,0 +1,65 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Schema Namespace="GKL_SHEETModel.Store" Provider="System.Data.SqlClient" ProviderManifestToken="2008" Alias="Self" xmlns:store="http://schemas.microsoft.com/ado/2007/12/edm/EntityStoreSchemaGenerator" xmlns:customannotation="http://schemas.microsoft.com/ado/2013/11/edm/customannotation" xmlns="http://schemas.microsoft.com/ado/2009/11/edm/ssdl">
+  <!--生成过程中发现错误:
+警告 6002: 表/视图“ZX_CHK.dbo.m_noChange”未定义主键。已推断出该键，并将定义创建为只读的表/视图。-->
+  <EntityType Name="m_noChange">
+    <Key>
+      <PropertyRef Name="zhixiangCD" />
+    </Key>
+    <Property Name="zhixiangCD" Type="nvarchar" MaxLength="30" Nullable="false" />
+  </EntityType>
+  <EntityType Name="M_sizeCaculate">
+    <Key>
+      <PropertyRef Name="sapxingfan" />
+      <PropertyRef Name="sizeType" />
+      <PropertyRef Name="caculateIndexNo" />
+    </Key>
+    <Property Name="xingfan" Type="nvarchar" MaxLength="35" Nullable="false" />
+    <Property Name="sapxingfan" Type="nvarchar" MaxLength="35" Nullable="false" />
+    <Property Name="sizeType" Type="nvarchar" MaxLength="35" Nullable="false" />
+    <Property Name="caculateIndexNo" Type="int" Nullable="false" />
+    <Property Name="caculateCondition" Type="nvarchar" MaxLength="50" Nullable="false" />
+    <Property Name="CaculateFormlua" Type="nvarchar" MaxLength="50" Nullable="false" />
+    <Property Name="updateDate" Type="datetime" />
+    <Property Name="deleteFlag" Type="varchar" MaxLength="2" />
+  </EntityType>
+  <!--生成过程中发现错误:
+警告 6002: 表/视图“ZX_CHK.dbo.M_zhibanForChange”未定义主键。已推断出该键，并将定义创建为只读的表/视图。-->
+  <EntityType Name="M_zhibanForChange">
+    <Key>
+      <PropertyRef Name="chID" />
+      <PropertyRef Name="zhibanCD" />
+      <PropertyRef Name="W" />
+      <PropertyRef Name="L" />
+      <PropertyRef Name="deleteflag" />
+    </Key>
+    <Property Name="chID" Type="int" StoreGeneratedPattern="Identity" Nullable="false" />
+    <Property Name="yezhe" Type="nvarchar" MaxLength="50" />
+    <Property Name="zhibanCD" Type="nvarchar" MaxLength="50" Nullable="false" />
+    <Property Name="W" Type="int" Nullable="false" />
+    <Property Name="L" Type="int" Nullable="false" />
+    <Property Name="T" Type="int" />
+    <Property Name="sortID" Type="int" />
+    <Property Name="deleteflag" Type="varchar" MaxLength="2" Nullable="false" />
+  </EntityType>
+  <EntityContainer Name="GKL_SHEETModelStoreContainer">
+    <EntitySet Name="M_sizeCaculate" EntityType="Self.M_sizeCaculate" Schema="dbo" store:Type="Tables" />
+    <EntitySet Name="m_noChange" EntityType="Self.m_noChange" store:Type="Tables" store:Schema="dbo">
+      <DefiningQuery>SELECT 
+    [m_noChange].[zhixiangCD] AS [zhixiangCD]
+    FROM [dbo].[m_noChange] AS [m_noChange]</DefiningQuery>
+    </EntitySet>
+    <EntitySet Name="M_zhibanForChange" EntityType="Self.M_zhibanForChange" store:Type="Tables" store:Schema="dbo">
+      <DefiningQuery>SELECT 
+    [M_zhibanForChange].[chID] AS [chID], 
+    [M_zhibanForChange].[yezhe] AS [yezhe], 
+    [M_zhibanForChange].[zhibanCD] AS [zhibanCD], 
+    [M_zhibanForChange].[W] AS [W], 
+    [M_zhibanForChange].[L] AS [L], 
+    [M_zhibanForChange].[T] AS [T], 
+    [M_zhibanForChange].[sortID] AS [sortID], 
+    [M_zhibanForChange].[deleteflag] AS [deleteflag]
+    FROM [dbo].[M_zhibanForChange] AS [M_zhibanForChange]</DefiningQuery>
+    </EntitySet>
+  </EntityContainer>
+</Schema>

@@ -1,0 +1,191 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{00000000-0000-0000-0000-000000000000}|\u003CSolution\u003E|ZhixiangSizeCaculate||{04B8AB82-A572-4FEF-95CE-5222444B6B64}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\dalall.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\dalall.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\clsexcel.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\clsexcel.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\clsdatacnjp.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\clsdatacnjp.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\clscaculate.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\clscaculate.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\frm_sizecaculate.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\frm_sizecaculate.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\frm_sizecaculate.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\frm_sizecaculate.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\frm_caculateformla_dialog.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\frm_caculateformla_dialog.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\frm_caculateformlamanage.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|solutionrelative:zhixiangsizecaculate\\frm_caculateformlamanage.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0389027D-5DB8-4533-9DBB-14E7B4A1F23E}|ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj|d:\\codeup\\cmsdn_sheet\\cmsdnsheetweb\\cmsdnsheetwebs\\zx_chk_siryou\\zhixiangsizecaculate\\zhixiangsizecaculate\\||{B270807C-D8C6-49EB-8EBE-8E8D566637A1}|5e9a8ac2-4f34-4521-858f-4c248ba31532"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 0,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "ZhixiangSizeCaculate",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\ZhixiangSizeCaculate.csproj",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2025-01-28T15:45:35.436Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "dalAll.cs",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\dalAll.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\dalAll.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\dalAll.cs",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\dalAll.cs",
+              "ViewState": "AgIAAAEAAAAAAAAAAAAjwBgAAAAqAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:45:24.562Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "clsExcel.cs",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\clsExcel.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\clsExcel.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\clsExcel.cs",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\clsExcel.cs",
+              "ViewState": "AgIAAA4AAAAAAAAAAADwvysAAAAoAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:37:14.043Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "clsDATACnJp.cs",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\clsDATACnJp.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\clsDATACnJp.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\clsDATACnJp.cs",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\clsDATACnJp.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAuwAkAAAAPAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:37:09.426Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "clsCaculate.cs",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\clsCaculate.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\clsCaculate.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\clsCaculate.cs",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\clsCaculate.cs",
+              "ViewState": "AgIAAAsAAAAAAAAAAAAAwCQAAAAdAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:36:13.279Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "frm_SizeCaculate.cs",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\frm_SizeCaculate.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\frm_SizeCaculate.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\frm_SizeCaculate.cs",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\frm_SizeCaculate.cs",
+              "ViewState": "AgIAACAAAAAAAAAAAAAMwDwAAAARAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:30:44.146Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "frm_SizeCaculate.cs [\u8BBE\u8BA1]",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\frm_SizeCaculate.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\frm_SizeCaculate.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\frm_SizeCaculate.cs [\u8BBE\u8BA1]",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\frm_SizeCaculate.cs [\u8BBE\u8BA1]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:30:07.807Z",
+              "EditorCaption": " [\u8BBE\u8BA1]"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 9,
+              "Title": "frm_CaculateFormlaManage.cs [\u8BBE\u8BA1]",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\frm_CaculateFormlaManage.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\frm_CaculateFormlaManage.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\frm_CaculateFormlaManage.cs [\u8BBE\u8BA1]",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\frm_CaculateFormlaManage.cs [\u8BBE\u8BA1]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:30:01.08Z",
+              "EditorCaption": " [\u8BBE\u8BA1]"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "frm_CaculateFormla_Dialog.cs [\u8BBE\u8BA1]",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\frm_CaculateFormla_Dialog.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\frm_CaculateFormla_Dialog.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\frm_CaculateFormla_Dialog.cs [\u8BBE\u8BA1]",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\frm_CaculateFormla_Dialog.cs [\u8BBE\u8BA1]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:29:49.912Z",
+              "EditorCaption": " [\u8BBE\u8BA1]"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "Form1.cs [\u8BBE\u8BA1]",
+              "DocumentMoniker": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\Form1.cs",
+              "RelativeDocumentMoniker": "ZhixiangSizeCaculate\\Form1.cs",
+              "ToolTip": "D:\\CodeUp\\Cmsdn_Sheet\\CmsdnSheetWeb\\CmsdnSheetWebS\\zx_chk_siryou\\ZhixiangSizeCaculate\\ZhixiangSizeCaculate\\Form1.cs [\u8BBE\u8BA1]",
+              "RelativeToolTip": "ZhixiangSizeCaculate\\Form1.cs [\u8BBE\u8BA1]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2025-01-28T15:29:47.606Z",
+              "EditorCaption": " [\u8BBE\u8BA1]"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{cce594b6-0c39-4442-ba28-10c64ac7e89f}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+﻿<!DOCTYPE html>
+
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8" />
+    <title></title>
+
+    <!-- jquery -->
+    <script charset="utf-8" type="text/javascript" src="./Js/jquery-1.11.0.min.js"></script>
+    <!-- 参数编码用 -->
+    <script charset="utf-8" type="text/javascript" src="./Js/base64.js"></script>
+    <link rel="stylesheet" type="text/css" href="CSS/Editor.css" />
+    <script src="src-noconflict/ace.js" type="text/javascript" charset="utf-8"></script>
+    <script src="src-noconflict/ext-language_tools.js" type="text/javascript" charset="utf-8"></script>
+    <script src="AutoMakeJavaServiceFacade.js" type="text/javascript" charset="utf-8"></script>
+
+    <script src="TableInfo.js"></script>
+    <script src="Common.js"></script>
+    <!--<script src="SheetDemoForTable.js"></script>-->
+
+    <script src="AutoMakeJavaCommon.js" type="text/javascript" charset="utf-8"></script>
+    <link rel="stylesheet" type="text/css" href="AutoMakeJavaServiceFacade.css" />
+
+</head>
+<body>
+    <h1> SQL SERVER 单表作成ServiceFacade 代码</h1>
+    <table>
+
+        <tr>
+            <th>
+                表名（table name）
+            </th>
+            <th>
+                T CODE
+            </th>
+
+            <th>
+                文件名/ClassName
+            </th>
+
+            <th>
+                用户名 注释用
+            </th>
+        </tr>
+
+
+
+        <tr>
+
+            <td>
+                <!--<input id="tblName" value="IFWorkSTORec" />-->
+                <input list="datalistTablesName" id="tblName">
+                <datalist id="datalistTablesName">
+                    <option value="Internet Explorer">
+                    <option value="Firefox">
+                    <option value="Chrome">
+                    <option value="Opera">
+                    <option value="Safari">
+                </datalist>
+
+            </td>
+
+            <td><input id="TXXXX" value="T05345" style="width:100px;" /></td>
+
+            <td ><input id="fileName" value="StockTransportOrderReceipt" style="width:300px;" /></td>
+            <td><input id="userName" value="lis6" /></td>
+            <td></td>
+            <td></td>
+        </tr>
+        <tr>
+            <th>
+                
+            </th>
+            <th>
+       
+            </th>
+
+            <th>
+                机能名
+            </th>
+
+            <th>
+           
+            </th>
+        </tr>
+
+
+        <tr>
+            <td></td>
+
+
+            <td></td>
+            <td><input id="kinouName" value="在庫転送オーダ受信(STO)受信処理" style="width:300px;" /></td>
+
+            <td>
+                <input type="button" value="执行" id="btnRun" />
+            </td>
+        </tr>
+    </table>
+
+<pre id="code1" class="editor" style=" height: 100%; width: 100%; overflow: auto;">
+
+
+
+<textarea class="ace_text-input" style="width:100%;" id="tbxLeftArea">
+</textarea>
+</pre>
+
+</body>
+</html>

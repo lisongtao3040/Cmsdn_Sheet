@@ -1,0 +1,308 @@
+﻿
+
+
+:root {
+    --title-background-color: #e9efc1; /* 背景色 */
+    --title-color: #111; /* 背景色 */
+    --ctrl-panel-height: 99px;
+    --padding-top: 102px; /*Cmsdn_Sheet 距离最上的高度*/
+    /*    --padding-top2: 142px;*/
+    --padding-top-r1: 102px;
+    --padding-top-r2: 144px;
+    --text-color: #212529; /* 文字颜色 */
+    --primary-color: #007bff; /* 主按钮颜色 */
+    --padding: 10px; /* 内边距 */
+
+    --shared-box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+body {
+    padding: 0px;
+    margin: 0px;
+    background-color: #efefef;
+    font-size: 12px;
+}
+
+/*最上边操作面板*/
+.Cmsdn_Top_Ctrl_Panel {
+    position: fixed;
+    background-color: #fff;
+    height: var(--ctrl-panel-height);
+    width: 100%;
+    z-index: 22;
+    top: 0px;
+    border-bottom: 2px groove #333;
+    border-radius: 2px;
+/*    outline: auto;*/
+    text-shadow: 0px 0px 1px #333;
+}
+    .Cmsdn_Top_Ctrl_Panel input {
+        text-shadow: 0px 0px 1px #333;
+    }
+    #selpageSize {
+    outline: auto;
+}
+
+#debugDiv {
+    position: fixed;
+    border:1px solid #ccc;
+    border-radius:3px;
+    width: 400px;
+    height:500px;
+    right: 110px;
+    top: 30px;
+    z-index: 10000;
+    overflow:scroll;
+}
+/*TABLE*/
+.Cmsdn_Sheet {
+    position: relative;
+    top: var(--padding-top);
+    border: 0px solid red;
+    border-collapse: collapse;
+    background-color: #fff;
+    color: #333;
+    box-shadow: 0 1px 2px #fff inset,0 -1px 0 #a8abae inset;
+    /* background: -webkit-linear-gradient(top,#f2f3f7,#e4e8ec);
+    background: -moz-linear-gradient(top,#f2f3f7,#e4e8ec);
+    background: linear-gradient(top,#f2f3f7,#e4e8ec);*/
+}
+
+    .Cmsdn_Sheet colgroup col {
+    }
+        /*colgroup　col 第一个以后*/
+        .Cmsdn_Sheet colgroup col:not(:first-child) {
+            min-width: 50px;
+        }
+
+        .Cmsdn_Sheet colgroup col:first-child {
+            min-width: 30px;
+        }
+/*左侧第一个单元格*/
+.th-1 {
+    position: fixed;
+    z-index: 9999999;
+    background-color: var(--title-background-color);
+}
+.Cmsdn_Sheet thead{
+
+}
+.Cmsdn_Sheet tbody {
+
+    left: 20px;
+}
+.Cmsdn_Sheet thead tr:first-child th:not(:nth-child(-n+1)) {
+    z-index: 2;
+}
+
+.Cmsdn_Sheet thead tr {
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: 14px;
+    color: var(--title-color);
+    background-color: var(--title-background-color);
+}
+
+    .Cmsdn_Sheet thead tr th {
+        padding-left: 1px;
+        outline: auto;
+        height:40px;
+    }
+    /*标题单元格*/
+    .Cmsdn_Sheet thead tr:first-child th {
+        position: -webkit-sticky;
+        position: sticky;
+        top: var(--padding-top-r1);
+    }
+
+    .Cmsdn_Sheet thead tr:nth-child(2) th {
+        position: -webkit-sticky;
+        position: sticky;
+        top: var(--padding-top-r2);
+        z-index: 2;
+    }
+
+.filter_txt {
+    background-color: #fff;
+    height: 30px;
+    width: 98%;
+    min-height: 30px;
+    min-width:60px;
+    overflow: hidden;
+    font-weight: bold;
+    color: blue;
+    resize: horizontal; /* 允许水平拉伸 */
+}
+
+
+/*标题单元格中 div 表示BORDER*/
+.Cmsdn_Sheet thead {
+    border: 1px solid #333;
+}
+.sort_img {
+    margin: 0 auto 0 auto;
+    height: 20px;
+    font-size: 14px;
+    border: 0px solid #333;
+    font-weight:bolder;
+    text-shadow: 1px 1px 1px #333;color:#333;
+    
+    /*    //border-radius:1px;*/
+    /*  outline: auto;
+    outline-color: #ccc;*/
+    cursor: pointer;
+    /*    background-color: #ccc;*/
+    /*    background: radial-gradient(circle, #fff, #efefef);
+    box-shadow: 0 1px 2px #fff inset,0 -1px 0 #a8abae inset;*/
+}
+.sort_img1 {
+
+/*    margin-left: 2px;*/
+/*    float: left;*/
+}
+.sort_img2 {
+    margin-top:-3px;
+
+/*    margin-right: 2px;
+    float: right;*/
+}
+
+.Cmsdn_Sheet thead th {
+    line-height: 16px;
+    background-color: var(--title-background-color);
+}
+    .Cmsdn_Sheet thead th > div {
+        border: 0px groove #333;
+        border-right: 0px;
+        color: var(--title-color);
+        padding: 2px;
+        position: relative;
+        height: 100%;
+        min-height: 18px;
+        min-width: 170px;
+        margin-left: 0px;
+        display:table;
+
+        width:100%;
+    }
+.title_row_div {
+    display: table-row;
+    color: #111;
+    text-shadow: 1px 1px 1px #fff;
+    border: 1px solid #dce1e6;
+
+}
+
+
+.title_cell_div {
+    /*padding: 1px 4px 1px 4px;*/
+    color: #111;
+    text-shadow: 1px 1px 1px #fff;
+    border: 1px solid #dce1e6;
+    box-shadow: 0 1px 2px #111 inset,0 -1px 0 #a8abae inset;
+    background: -webkit-linear-gradient(top,#fefcfe,#e4e8ec);
+    background: -moz-linear-gradient(top,#f2f3f7,#e4e8ec);
+    background: linear-gradient(top,#333,#e4e8ec);
+}
+
+section {
+    display: table-cell;
+}
+.Cmsdn_Sheet thead .th-1 > div {
+    height: 80px;
+}
+    /*左上第一个单元格*/
+.Cmsdn_Sheet thead .th-1 {
+    left: 0px;
+    z-index: 10;
+    min-width: 10px;
+    color: #111;
+    text-shadow: 1px 1px 1px #fff;
+    border: 1px solid #dce1e6;
+    box-shadow: 0 1px 2px #111 inset,0 -1px 0 #a8abae inset;
+    background: -webkit-linear-gradient(top,#fefcfe,#e4e8ec);
+    background: -moz-linear-gradient(top,#f2f3f7,#e4e8ec);
+    background: linear-gradient(top,#333,#e4e8ec);
+}
+
+        /*左上第一个单元格*/
+        .Cmsdn_Sheet thead .th-1 > div {
+            min-width: 10px;
+        }
+/*明细最左侧单元格*/
+
+.Cmsdn_Sheet tbody{
+   /* margin-top:2px;*/
+}
+    .Cmsdn_Sheet tbody tr .th-1 {
+        position: -webkit-sticky;
+        position: sticky;
+        left: 0px;
+        text-align: center;
+        background-color: var(--title-background-color);
+        color: var(--title-color);
+        border: 0px solid #666;
+        z-index: 1;
+        user-select: none;
+
+    }
+    /*明细最左侧单元格 中DIV 表示BORDER */
+        .Cmsdn_Sheet tbody tr .th-1 div {
+            position: -webkit-sticky;
+            position: sticky;
+            left: 0px;
+            text-align: center;
+            background-color: var(--title-background-color);
+            color: var(--title-color);
+            border: 0px solid #666;
+            z-index: 1;
+            user-select: none;
+            border-top: 1px solid #333;
+            border-right: 1px solid #333;
+            margin-top: -5px;
+            /*resize: horizontal; */ /* 允许水平拉伸 */
+            height:100%;
+            color: #111;
+            text-shadow: 1px 1px 1px #fff;
+            border: 0px solid #dce1e6;
+            box-shadow: 0 1px 2px #111 inset,0 -1px 0 #a8abae inset;
+            background: -webkit-linear-gradient(top,#fefcfe,#e4e8ec);
+            background: -moz-linear-gradient(top,#f2f3f7,#e4e8ec);
+            background: linear-gradient(top,#333,#e4e8ec);
+        }
+/*明细最所有单元格*/
+.Cmsdn_Sheet tbody tr th, td {
+    padding: 0;
+    height: 10px;
+    width: 10px;
+    padding-left: 1px;
+}
+
+
+
+.Cmsdn_Sheet tbody tr td {
+    border-top: 1px solid #333;
+    border-right: 1px solid #333;
+    border-top: 1px solid #333;
+    border-bottom: 1px solid #333;
+    height: 18px;
+    width: auto;
+    padding: 0px 4px 0px 4px;
+    white-space: nowrap;
+    user-select: none; /* 禁止选择 */
+    -webkit-user-select: none; /* Safari */
+    -moz-user-select: none; /* Firefox */
+    -ms-user-select: none; /* Internet Explorer/Edge */
+}
+    /*明细最所有单元格 DIV*/
+    .Cmsdn_Sheet tbody tr td > div {
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 100%;
+        min-height: 100%;
+        padding-left: 1px;
+        overflow: hidden;
+        white-space: nowrap;
+    }
+

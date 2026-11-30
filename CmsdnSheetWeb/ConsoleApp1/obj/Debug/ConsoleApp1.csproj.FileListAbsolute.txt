@@ -1,0 +1,7 @@
+D:\CODEUP\Cmsdn_Sheet\CmsdnSheetWeb\ConsoleApp1\bin\Debug\ConsoleApp1.exe.config
+D:\CODEUP\Cmsdn_Sheet\CmsdnSheetWeb\ConsoleApp1\bin\Debug\ConsoleApp1.exe
+D:\CODEUP\Cmsdn_Sheet\CmsdnSheetWeb\ConsoleApp1\bin\Debug\ConsoleApp1.pdb
+D:\CODEUP\Cmsdn_Sheet\CmsdnSheetWeb\ConsoleApp1\obj\Debug\ConsoleApp1.csproj.AssemblyReference.cache
+D:\CODEUP\Cmsdn_Sheet\CmsdnSheetWeb\ConsoleApp1\obj\Debug\ConsoleApp1.csproj.CoreCompileInputs.cache
+D:\CODEUP\Cmsdn_Sheet\CmsdnSheetWeb\ConsoleApp1\obj\Debug\ConsoleApp1.exe
+D:\CODEUP\Cmsdn_Sheet\CmsdnSheetWeb\ConsoleApp1\obj\Debug\ConsoleApp1.pdb

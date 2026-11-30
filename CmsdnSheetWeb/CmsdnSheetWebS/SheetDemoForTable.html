@@ -1,0 +1,147 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>SheetDemo</title>
+    <link href="jquery-ui-1.13.2/jquery-ui.css" rel="stylesheet" />
+    <script src="jquery-ui-1.13.2/external/jquery/jquery.js"></script>
+    <script src="jquery-ui-1.13.2/jquery-ui.js"></script>
+
+    <script src="./Cmsdn_Sheet.js"></script>
+    <script src="TableInfo.js"></script>
+    <script src="Common.js"></script>
+    <script src="SheetDemoForTable.js?ver=1.002"></script>
+    <script charset="utf-8" src="js/jquery.table2excel.js"></script>
+
+    <link rel="stylesheet" media="all" href="Cmsdn_Sheet.css" />
+    <link rel="stylesheet" media="all" href="SheetDemoForTable.css" />
+    <link rel="stylesheet" media="all" href="Button.css" />
+
+    <style id="myStyles">
+        .test {
+            color: brown;
+            font-weight: bold;
+            background-color: #00ffff;
+            pointer-events: none;
+        }
+    </style>
+
+</head>
+<body>
+    <div class="Cmsdn_Top_Ctrl_Panel">
+        <div id="loading" class="loading">
+            <div>请等待 loading</div>
+            <br />
+            <ul><li id="loadingSign"></li></ul>
+        </div>
+
+
+
+        <table class="page_header" cellpadding="0" cellspacing="0">
+            <tr>
+                <td style="background-color:#fff;font-size:20px;">
+
+                    <img src="Image/logo4.png" style="display: inline-block; width: 24px;height:20px; outline:auto; " />
+                </td>
+                <td colspan="2">
+                    <div style="width:100%;min-width:1000px;">
+
+                        <div id="tableName" class="" style="display:inline-block;">
+
+
+                        </div>
+                        <a id="msg"></a>
+                        <div style="display:inline-block;padding-right:30px;float:right;position:fixed;">
+                            登录者：
+                            <a id="aUser"></a>
+                            <input type="button" value="关闭" onclick="window.close();" class="close_button" />
+                            <input type="hidden" id="hidSort" value="" />
+                        </div>
+                    </div>
+
+                </td>
+            </tr>
+
+        </table>
+
+        <table class="page_header2">
+            <tr>
+                <td style="width:11%;vertical-align:top;">
+                    <table>
+                        <tr>
+                            <td border="1">
+                                <table cellpadding="0" cellspacing="0">
+                                    <tr>
+                                        <td>
+
+                                            <input type="button" id="btnPrePage" value="前页" class="page_btn" />
+                                        </td>
+                                        <td>
+                                            <input type="number" class="page_number" id="page_number" />
+                                        </td>
+                                        <td>～</td>
+                                        <td><label id="allPages">100</label></td>
+                                        <td>页</td>
+                                        <td>
+                                            <input type="button" id="btnNextPage" value="后页" class="page_btn" />
+                                        </td>
+
+                                        <td>/<label id="lblCount"></label></td>
+                                        <td>
+                                            <select id="selpageSize" style="font-size:19px;">
+                                                <option>0</option>
+                                                <option>30</option>
+                                                <option>100</option>
+                                                <option>200</option>
+                                                <option>500</option>
+                                                <option>1000</option>
+                                                <option>2000</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                </table>
+
+                            </td>
+                            <td></td>
+                        </tr>
+                    </table>
+                </td>
+                <td class="btns" style="min-width: 610px; padding-top: 1px; vertical-align: top;">
+                    <input type="button" id="btnClearJouken" value="清空条件" />
+                    <input type="button" id="btnAddEmptyRow" value="追加100空白行" style="display:none;" />
+                    <br />
+                    <input type="button" id="btnDelAllData" value="删除DB所有数据" style=" display:none;" class="RedButtonBgColor" />
+                    <input type="button" id="btnDelRow" value="选择行删除" style="display: none;" class="RedButtonBgColor" />
+                    <input type="button" id="btnDelAllRowsThisPage" value="删除本页所有对应DB的数据" style="display: none;" class="RedButtonBgColor" />
+                    <input type="button" id="btnUpd" value="更新一览中的修正" style="display: none;" class="GreenButtonBgColor" />
+                    <input type="button" id="btnExcel" value="导出" style="" class="UserBtnBgColor" />
+
+                    <input type="button" id="btnMakeKariPlan" value="制作假计划" style="display:none;" class="UserBtnBgColor" />
+                    <input type="button" id="btnKariPlanToRealPlan" value="假计划导入到真计划" style="display: none;" class="UserBtnBgColor" />
+
+                    <input type="button" id="btnIkkatuToRealPlan" value="一括➡假计划➡真计划" style=" display: none;" class="UserBtnBgColor" />
+
+
+                    <textarea id='paste' class='pastetxtArea'></textarea>
+                </td>
+                <td>
+                </td>
+            </tr>
+        </table>
+
+
+
+    </div>
+
+    <table id="sheetTable" class="Cmsdn_Sheet" cellpadding="0" cellspacing="0">
+    </table>
+
+    <div id="debugDiv" style="background-color:#ccc;">
+        fffaaaaaaaaaaaaaaaaaaa
+    </div>
+
+
+    <table id="tblExcel" class="datatable" border='1'>
+    </table>
+</body>
+</html>

@@ -1,0 +1,40 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Mapping Space="C-S" xmlns="http://schemas.microsoft.com/ado/2009/11/mapping/cs">
+  <EntityContainerMapping StorageEntityContainer="GKL_SHEETModelStoreContainer" CdmEntityContainer="GKL_SHEETEntities">
+    <EntitySetMapping Name="M_zhibanForChange">
+      <EntityTypeMapping TypeName="GKL_SHEETModel.M_zhibanForChange">
+        <MappingFragment StoreEntitySet="M_zhibanForChange">
+          <ScalarProperty Name="deleteflag" ColumnName="deleteflag" />
+          <ScalarProperty Name="sortID" ColumnName="sortID" />
+          <ScalarProperty Name="T" ColumnName="T" />
+          <ScalarProperty Name="L" ColumnName="L" />
+          <ScalarProperty Name="W" ColumnName="W" />
+          <ScalarProperty Name="zhibanCD" ColumnName="zhibanCD" />
+          <ScalarProperty Name="yezhe" ColumnName="yezhe" />
+          <ScalarProperty Name="chID" ColumnName="chID" />
+        </MappingFragment>
+      </EntityTypeMapping>
+    </EntitySetMapping>
+    <EntitySetMapping Name="M_sizeCaculate">
+      <EntityTypeMapping TypeName="GKL_SHEETModel.M_sizeCaculate">
+        <MappingFragment StoreEntitySet="M_sizeCaculate">
+          <ScalarProperty Name="deleteFlag" ColumnName="deleteFlag" />
+          <ScalarProperty Name="updateDate" ColumnName="updateDate" />
+          <ScalarProperty Name="CaculateFormlua" ColumnName="CaculateFormlua" />
+          <ScalarProperty Name="caculateCondition" ColumnName="caculateCondition" />
+          <ScalarProperty Name="caculateIndexNo" ColumnName="caculateIndexNo" />
+          <ScalarProperty Name="sizeType" ColumnName="sizeType" />
+          <ScalarProperty Name="sapxingfan" ColumnName="sapxingfan" />
+          <ScalarProperty Name="xingfan" ColumnName="xingfan" />
+        </MappingFragment>
+      </EntityTypeMapping>
+    </EntitySetMapping>
+    <EntitySetMapping Name="m_noChange">
+      <EntityTypeMapping TypeName="GKL_SHEETModel.m_noChange">
+        <MappingFragment StoreEntitySet="m_noChange">
+          <ScalarProperty Name="zhixiangCD" ColumnName="zhixiangCD" />
+        </MappingFragment>
+      </EntityTypeMapping>
+    </EntitySetMapping>
+  </EntityContainerMapping>
+</Mapping>

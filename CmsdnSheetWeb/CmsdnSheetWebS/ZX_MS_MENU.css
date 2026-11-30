@@ -1,0 +1,80 @@
+﻿
+
+
+:root {
+    --title-background-color: #e9efc1; /* 背景色 */
+    --title-color: #111; /* 背景色 */
+    --padding-top: 100px;
+    --text-color: #212529; /* 文字颜色 */
+    --primary-color: #007bff; /* 主按钮颜色 */
+    --padding: 10px; /* 内边距 */
+}
+
+body {
+    padding: 0px;
+    margin: 0px;
+    background-color: #efefef;
+    font-size: 12px;
+}
+
+.banner {
+    background: radial-gradient(circle, #fece34, #d8a605);
+    padding-left: 10px;
+    font-size: 40px;
+    min-width: 1000px;
+    height: 60px;
+    font-weight: 800;
+}
+
+.footer {
+    position: fixed;
+    bottom: 0px;
+}
+
+.main_panel {
+    text-align: left;
+}
+
+.menu_tab {
+    display: flex;
+}
+
+
+.btns_panel {
+    width: 300px;
+    text-align: center;
+    /*    margin: 10px auto 10px auto;*/
+
+
+    border: 2px solid #333;
+    border-radius: 10px;
+    padding: 20px 20px 60px 20px;
+    margin: 10px;
+}
+
+    .btns_panel input {
+        width: 250px;
+        height: 50px;
+        margin: 15px;
+        border: 2px solid #333;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 30px;
+        text-align: center;
+        /* padding-left:20px;*/
+    }
+
+    .btns_panel h1 {
+        height: 50px;
+        line-height: 50px;
+        margin: 15px;
+        vertical-align: middle;
+        background: radial-gradient(circle, #fff, #d53939);
+    }
+
+.tab1 {
+    float: right;
+}
+
+
+

@@ -1,0 +1,52 @@
+﻿<!DOCTYPE html>
+
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8" />
+    <title></title>
+
+    <!-- jquery -->
+    <script charset="utf-8" type="text/javascript" src="./Js/jquery-1.11.0.min.js"></script>
+    <!-- 参数编码用 -->
+    <script charset="utf-8" type="text/javascript" src="./Js/base64.js"></script>
+    <link rel="stylesheet" type="text/css" href="CSS/Editor.css" />
+    <script src="src-noconflict/ace.js" type="text/javascript" charset="utf-8"></script>
+    <script src="src-noconflict/ext-language_tools.js" type="text/javascript" charset="utf-8"></script>
+    <script src="AutoMackJavaTestFacade.js" type="text/javascript" charset="utf-8"></script>
+
+    <script src="TableInfo.js"></script>
+    <script src="Common.js"></script>
+    <script src="SheetDemoForTable.js"></script>
+</head>
+<body>
+    <table>
+        <tr>
+            <td>表名</td>
+            <td><input id="tblName" value="IFWorkSTORec" /></td>
+            <td>T CODE</td>
+            <td><input id="TXXXX" value="T05345" style="width:300px;" /></td>
+            <!--<td>文件名</td>
+            <td><input id="fileName" value="StockTransportOrderReceipt" style="width:300px;" /></td>-->
+        </tr>
+        <tr>
+            <td>用户名 注释用</td>
+            <td><input id="userName" value="lis6" /></td>
+
+            <td>机能名</td>
+            <td><input id="kinouName" value="在庫転送オーダ受信(STO)受信処理" /></td>
+            <td>
+                <input type="button" value="执行" id="btnRun" />
+            </td>
+        </tr>
+    </table>
+
+<pre id="code1" class="editor" style=" height: 100%; width: 100%; overflow: auto;">
+
+
+
+<textarea class="ace_text-input" style="width:100%;" id="tbxLeftArea">
+</textarea>
+</pre>
+
+</body>
+</html>

@@ -1,0 +1,173 @@
+﻿
+
+
+:root {
+    --title-background-color: #007bff; /* 背景色 */
+    --title-color: #fff; /* 背景色 */
+    --padding-top: 100px;
+    --text-color: #212529; /* 文字颜色 */
+    --primary-color: #007bff; /* 主按钮颜色 */
+    --padding: 10px; /* 内边距 */
+}
+
+body {
+    padding: 0px;
+    margin: 0px;
+    font-size: 18px;
+    background-color: #333;
+}
+
+.Cmsdn_Top_Ctrl_PANEL {
+    position: fixed;
+    height: var(--padding-top);
+    width: 100%;
+    background-color: #ffd800;
+    z-index: 22;
+    top: 0px;
+}
+
+
+.Cmsdn_Sheet {
+    position: relative;
+    top: var(--padding-top);
+    border: 0px solid red;
+    border-collapse: inherit;
+    /*    table-layout: fixed*/
+}
+
+    .Cmsdn_Sheet col {
+        min-width: 140px;
+        width: 1130px;
+    }
+
+.th-1 {
+    position: fixed;
+    z-index: 9999999;
+}
+
+
+.Cmsdn_Sheet thead th {
+    /*    min-width: 140px;*/
+
+    position: -webkit-sticky;
+    position: sticky;
+    top: var(--padding-top);
+    background-color: var(--title-background-color);
+    color: var(--title-color);
+    z-index: 2;
+    /* width: 130px;*/
+    /*   margin-top: -11px;*/
+    /*   border-top: 13px solid #666;*/
+}
+
+/*左上第一个单元格*/
+.Cmsdn_Sheet thead .th-1 {
+}
+
+.Cmsdn_Sheet thead th div, td div {
+    /*        position: absolute;*/
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-right: 1px solid #333;
+    border-top: 1px solid #333;
+    background-color: var(--title-background-color);
+    color: var(--title-color);
+}
+
+.Cmsdn_Sheet tbody th div, td div {
+    /*        position: absolute;*/
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-right: 1px solid #333;
+    border-top: 1px solid #333;
+}
+
+
+.Cmsdn_Sheet thead tr :first-child {
+    position: -webkit-sticky;
+    position: sticky;
+    left: 0px;
+    text-align: center;
+    /*    background-color: var(--title-background-color);
+    color: var(--title-color);*/
+    /*    border: 0px solid #666;*/
+    z-index: 11;
+    user-select: none;
+}
+
+.Cmsdn_Sheet tbody tr td .th-1 {
+    position: -webkit-sticky;
+    position: sticky;
+    left: 0px;
+    text-align: center;
+    background-color: var(--title-background-color);
+    color: var(--title-color);
+    border: 0px solid #666;
+    z-index: 1;
+    user-select: none;
+}
+
+
+
+.Cmsdn_Sheet tr {
+    border-top: 0px solid #666;
+}
+
+.Cmsdn_Sheet td, th {
+    display: table-cell;
+    font-family: Consolas;
+    /*      position: relative;*/
+    /*    border-style: solid;
+    border-color: #333;*/
+    border-width: 0px;
+    /*        position: relative;*/
+    /*    min-width: 20px;
+    width: 20px;
+    height: 20px;*/
+    background-color: #fff;
+    /*border: 1px solid black;*/ /* 边框 */
+    /*box-sizing: border-box;*/ /* 使边框在内部 */
+    position: relative; /* 为伪元素定位提供参考 */
+    padding: -1px; /* 内边距 */
+    z-index: -1;
+}
+
+.box {
+    position: relative; /* 为伪元素定位提供参考 */
+    padding: 10px; /* 内边距 */
+}
+
+
+.th-11::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-bottom: 0.5px solid black; /* 创建内部边框 */
+    border-right: 1px solid black; /* 创建内部边框 */
+    border-left: 0.5px solid black; /* 创建内部边框 */
+    width: 140px;
+    pointer-events: none; /* 防止影响到用户交互 */
+    z-index: 1; /* 确保它在内容下面 */
+}
+
+.Cmsdn_Sheet td1::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-bottom: 0.5px solid black; /* 创建内部边框 */
+    border-right: 1px solid black; /* 创建内部边框 */
+    border-left: 0.5px solid black; /* 创建内部边框 */
+    width: 140px;
+    pointer-events: none; /* 防止影响到用户交互 */
+    z-index: 1; /* 确保它在内容下面 */
+}
