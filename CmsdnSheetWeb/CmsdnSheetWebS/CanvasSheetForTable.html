@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ILIKETABLE</title>
+
+    <!-- jQuery：和原有页面用同一份（jquery-ui 自带的 external/jquery） -->
+    <script src="jquery-ui-1.13.2/external/jquery/jquery.js"></script>
+
+    <!-- Canvas 表格引擎（纯像素绘制，不依赖 Cmsdn_Sheet.js） -->
+    <script src="Cmsdn_CanvasSheet.js?ver=1.016"></script>
+
+    <!-- 表名 / 列名 日文汉字名映射 -->
+    <script src="TableInfo.js"></script>
+    <!-- ShowLoading / HideLoading / logToScreen / debounce -->
+    <script src="Common.js"></script>
+    <!-- 导出 .xls 用（与 SheetDemoForTable 同一份插件；只在【导出 Excel】时才用到） -->
+    <script charset="utf-8" src="Js/jquery.table2excel.js"></script>
+
+    <script src="CanvasSheetForTable.js?ver=1.020"></script>
+
+    <link rel="stylesheet" media="all" href="Cmsdn_CanvasSheet.css?ver=1.010" />
+    <link rel="stylesheet" media="all" href="CanvasSheetForTable.css?ver=1.011" />
+</head>
+<body class="cvs_body">
+
+    <div class="cvs_top">
+        <div id="loading" class="cvs_loading">
+            <div>请等待 loading</div>
+            <ul><li id="loadingSign"></li></ul>
+        </div>
+
+        <div class="cvs_titlebar">
+            <img src="Image/logo4.png" class="cvs_logo" alt="" />
+            <span class="cvs_title">ILIKETABLE</span>
+            <span id="msg" class="cvs_msg"></span>
+            <span class="cvs_spacer"></span>
+            <span class="cvs_user">登录者：<a id="aUser"></a></span>
+            <input type="button" id="btnClose" value="关闭" />
+            <input type="hidden" id="hidSort" value="" />
+        </div>
+
+        <div id="tableName" class="cvs_tabs"></div>
+
+        <div class="cvs_toolbar">
+            <!-- 没有翻页：往下滚自动接下一批（Google 表格式）。
+                 想从头看就按【重新加载】——按当前的筛选 / 排序从第一行重取。 -->
+            <div class="cvs_group">
+                <input type="button" id="btnReload" value="重新加载" title="按当前的筛选 / 排序从第一行重新取数并回到顶部" />
+                <input type="button" id="btnScrollBottom" value="跳到最底" title="滚动到最后一行（还没加载的行会自动补上）" />
+                <input type="button" id="btnTableInfo" value="表信息" title="显示当前表的连接 / 表名 / 行数 / 每个列的定义（只读）" />
+                <span class="cvs_count">共 <label id="lblCount">-</label> 行</span>
+                <label id="loadProgress" title="本网格已加载 / 本网格共有"></label>
+            </div>
+
+            <div class="cvs_group">
+                <label for="selpageSize">每批</label>
+                <select id="selpageSize">
+                    <option>0</option>
+                    <option>30</option>
+                    <option>100</option>
+                    <option>200</option>
+                    <option selected>500</option>
+                    <option>1000</option>
+                    <option>2000</option>
+                </select>
+                <label class="cvs_chk" title="滚动到接近底部时自动接下一批（Google 表格的体验）">
+                    <input type="checkbox" id="chkScrollLoad" checked /> 滚动加载
+                </label>
+            </div>
+
+            <div class="cvs_group">
+                <input type="button" id="btnClearJouken" value="清空条件" />
+                <input type="button" id="btnUpd" value="保存修改" class="cvs_btn_primary" style="display:none;" />
+                <input type="button" id="btnDelRow" value="删除选中行" class="cvs_btn_danger" style="display:none;" />
+                <input type="button" id="btnDelAllRowsThisPage" value="删除条件数据" title="删除当前筛选/固定条件下数据库里的全部数据（不只是已加载的行）" class="cvs_btn_danger" style="display:none;" />
+                <input type="button" id="btnDelAllData" value="删除全表数据" class="cvs_btn_danger" style="display:none;" />
+                <input type="button" id="btnExcel" value="导出 Excel" class="cvs_btn_export" />
+                <input type="button" id="btnCsv" value="导出 CSV" class="cvs_btn_export" />
+                <input type="button" id="btnAddEmptyRow" value="追加100空白行" />
+            </div>
+
+            <!-- 尺寸：自动换行（内容超宽 → 撑高行）+ 列宽/行高自适应 + 复位 -->
+            <div class="cvs_group">
+                <label class="cvs_chk" title="内容比列宽长时自动换行并把行撑高；关掉则一行显示，超出用 … 截断">
+                    <input type="checkbox" id="chkAutoWrap" checked /> 自动换行
+                </label>
+                <input type="button" id="btnAutoFitCols" value="列宽自适应" title="按表头和已加载数据的实际内容重新算列宽（优先于按类型估算的值）" />
+                <input type="button" id="btnAutoFitRows" value="行高自适应" title="按内容重算全部行高（含清除手动拖过的高度）" />
+                <input type="button" id="btnResetCols" value="复位列宽" title="回到基准列宽（自适应算出来的那个宽度）" />
+            </div>
+
+            <!-- 计划三按钮：与老页面同名同契约，由父页参数
+                 btnMakeKariPlan / btnKariPlanToRealPlan / G_Ikkatu_All 控制显示 -->
+            <div class="cvs_group">
+                <input type="button" id="btnMakeKariPlan" value="制作假计划" class="cvs_btn_plan" style="display:none;" />
+                <input type="button" id="btnKariPlanToRealPlan" value="假计划导入到真计划" class="cvs_btn_plan" style="display:none;" />
+                <input type="button" id="btnIkkatuToRealPlan" value="一括➡假计划➡真计划" class="cvs_btn_plan" style="display:none;" />
+            </div>
+        </div>
+    </div>
+
+    <!-- 表格本体：里面只有 canvas + 编辑浮层，引擎自己创建 -->
+    <div id="canvasSheetHost" class="cvs_host"></div>
+
+    <!-- 表基本信息面板（只读）：点工具条【表信息】打开。
+         内容由 CanvasSheetForTable.js 的 renderTableInfo() 现场生成，
+         数据全部取自运行中的状态（MainParam / arrTableInfo / canvasSheet）。 -->
+    <div id="tableInfoMask" class="cvs_modal_mask" style="display:none;">
+        <div id="tableInfoPanel" class="cvs_modal" role="dialog" aria-labelledby="tableInfoTitle">
+            <div class="cvs_modal_head">
+                <span id="tableInfoTitle" class="cvs_modal_title">表基本信息</span>
+                <span class="cvs_spacer"></span>
+                <input type="button" id="btnTableInfoRefresh" value="刷新" title="按当前状态重新读一遍" />
+                <input type="button" id="btnTableInfoCopy" value="复制为文本" title="把概要 + 列定义复制成 TSV（可直接粘进 Excel / 邮件）" />
+                <input type="button" id="btnTableInfoClose" value="关闭" title="关闭（Esc 也可以）" />
+            </div>
+            <div id="tableInfoBody" class="cvs_modal_body"></div>
+        </div>
+    </div>
+
+    <div id="debugDiv" class="cvs_debug" style="display:none;"></div>
+</body>
+</html>

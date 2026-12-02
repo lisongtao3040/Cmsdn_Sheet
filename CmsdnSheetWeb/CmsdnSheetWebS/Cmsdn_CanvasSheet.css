@@ -1,0 +1,64 @@
+@charset "utf-8";
+/* ==================================================================
+ * Cmsdn_CanvasSheet.css —— Canvas 网格的“外壳”样式
+ *   表格本身（表头 / 行号 / 单元格 / 网格线 / 滚动条 / 选区）全部由
+ *   Cmsdn_CanvasSheet.js 用 canvas 像素绘制，这里只负责两件事：
+ *     ① 容器定位（canvas 与浮层输入框都以它为参照系）
+ *     ② 那个“就地编辑”浮层 textarea 的外观（Google Sheets 也是这么做的：
+ *        真正负责渲染的是 canvas，浮层只用来拿光标 / 输入法）
+ * ================================================================== */
+
+.cs-container {
+    position: relative;
+    overflow: hidden;
+    background: #fff;
+}
+
+.cs-canvas {
+    display: block;
+    outline: none;
+    cursor: cell;
+    /* 关掉移动端长按选中 / 双击缩放，手势由引擎自己处理 */
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* 单元格编辑框：绝对定位盖在被编辑的格子上 */
+.cs-editor {
+    position: absolute;
+    display: none;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 5px;
+    border: 2px solid #1a73e8;
+    border-radius: 0;
+    outline: none;
+    resize: none;
+    overflow: hidden;
+    /* 引擎自动换行（wrap="soft"）：编辑时与 canvas 上的折行一致 */
+    white-space: pre-wrap;
+    word-break: break-all;
+    background: #fff;
+    color: #202124;
+    line-height: 1.2;
+    font-family: "Segoe UI", "Meiryo", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    box-shadow: 0 1px 6px rgba(32, 33, 36, .28);
+    z-index: 5;
+}
+
+/* 老浏览器没有 Clipboard API 时，用它走 document.execCommand('copy') */
+.cs-clipboard {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    border: 0;
+    padding: 0;
+    z-index: -1;
+}

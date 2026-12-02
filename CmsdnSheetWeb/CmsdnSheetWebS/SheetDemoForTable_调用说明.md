@@ -430,7 +430,11 @@ body: JSON 字符串
 `SheetDemoForTable.js` 不读取 `line_cd`（只认 `guid`）；`G_DataSourceServ` 读取后没有任何使用点。都不必传。
 
 ### 10.14 没有“新增记录”的能力
-前端只调用 `UpdRows` / `Del*`，**没有 Insert 接口**；`追加100空白行` 产生的行值是占位符 `"行|列"`，保存时 `old_value` 为空，是否落库取决于服务端对空主键的处理。做新增功能需要服务端加方法并在前端补按钮。
+前端只调用 `UpdRows` / `Del*`，**这个老页面没有 Insert 能力**；`追加100空白行` 产生的行值是占位符 `"行|列"`，保存时 `old_value` 为空，是否落库取决于服务端对空主键的处理。
+
+> 注：Canvas 版（`CanvasSheetForTable.*`）已经补上了新增能力 —— 服务端 `WebService_MsSqlserver.InsRows`
+> 显式列名 + 参数化插入（identity / 计算列跳过、整批一个事务），画面上追加出来的行保存时会 INSERT。
+> 老页面若要新增，可以按同样的参数调用 `InsRows`。
 
 ### 10.15 滚动加载（A15）的常见疑问
 **① 滚到底了还在转圈 / 一直加载？** `loadMoreRows()` 有 `G_loadMoreRunning` 防重入，

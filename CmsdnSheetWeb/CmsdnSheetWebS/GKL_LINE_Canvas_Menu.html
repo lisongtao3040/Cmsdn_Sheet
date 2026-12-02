@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>生产线主数据 · 菜单（Canvas 版）</title>
+<!--
+  ============================================================================
+  生产线主数据 MENU ／ 测试启动台
+  ----------------------------------------------------------------------------
+  启动方式：**场景 D —— 跨域 window.open（URL ?p=）**
+            见《CanvasSheet呼出例子.md》第 6 节
+  ----------------------------------------------------------------------------
+  要点（与子页 GKL_LINE_Canvas.js 的 resolveMainParam() 严格对应）：
+    ① 参数整个塞进 URL：?p=<encodeURIComponent(JSON.stringify([param]))>
+    ② 只用 URL：不依赖 sessionStorage / window.opener / postMessage，
+       所以本页放任意域名 / 端口 / 甚至 file:// 双击打开，都能启动子页；
+    ③ JSON 必须 encodeURIComponent，否则遇到 & 会被截断；
+    ④ 子页只取数组第 0 个对象（arr[0]），第 2 个起忽略；
+    ⑤ 子页认的字段：
+         MainParam[0].DbKey        连接键（不传 = GKL_CHK_114）
+         MainParam[0].G_user_id    登录者（不传 = 999999）
+         MainParam[0].G_line_cd    生产线 banner（line_cd 也会被当成它）
+         MainParam[0].line_cd      查询条件别名（等价 G_line_cd）
+         URL 参数   ?line_cd=      查询条件，**优先级最高**（原页 QueryString）
+         URL 参数   ?asmx=         服务地址（接口不在同目录时用）
+  ----------------------------------------------------------------------------
+  本页不引用本工程任何文件（无 jQuery、无 css、无 fetch），单文件可拷走。
+  ============================================================================
+-->
+<style>
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        padding: 0 0 40px;
+        font-family: "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+        font-size: 13px;
+        color: #22303f;
+        background: #eef1f5;
+    }
+
+    /* ---------- 顶部横幅（配色照抄 GKL_LINE_Canvas 的 banner） ---------- */
+    .hd {
+        background: linear-gradient(180deg, #f6d365 0%, #e8a33d 55%, #d98a22 100%);
+        border-bottom: 2px solid #b06d12;
+        padding: 10px 16px;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, .18);
+    }
+    .hd .line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+    .hd .title { font-size: 19px; font-weight: 700; color: #3d2a05; letter-spacing: 1px; }
+    .hd .badge {
+        font-size: 12px; color: #fff; background: #8a5a10;
+        border-radius: 10px; padding: 2px 10px;
+    }
+    .hd .sub { font-size: 12px; color: #5a4008; }
+
+    /* ---------- 两栏 ---------- */
+    .wrap {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 14px 16px 0;
+        min-width: 980px;
+    }
+
+    /* 左：菜单 */
+    .side {
+        width: 220px;
+        flex: 0 0 220px;
+        background: #fff;
+        border: 1px solid #cfd8e3;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .side_hd {
+        padding: 9px 12px;
+        font-weight: 700;
+        color: #fff;
+        background: #5b7fa6;
+        letter-spacing: 1px;
+    }
+    .mi {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        border-bottom: 1px dashed #e2e8f0;
+        background: #fff;
+        padding: 10px 12px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        color: #22303f;
+    }
+    .mi:hover { background: #f3f7fc; }
+    .mi.on { background: #e3edf9; border-left: 4px solid #2f6fb0; padding-left: 8px; }
+    .mi .nm { font-weight: 700; }
+    .mi .tb { font-size: 11px; color: #7a8794; margin-top: 3px; }
+    .side_ft { padding: 9px 12px; font-size: 11px; color: #8a95a1; line-height: 1.7; }
+
+    /* 右：启动台 */
+    .main { flex: 1 1 auto; min-width: 0; }
+
+    .card {
+        background: #fff;
+        border: 1px solid #cfd8e3;
+        border-radius: 6px;
+        margin-bottom: 12px;
+        overflow: hidden;
+    }
+    .card_hd {
+        padding: 8px 12px;
+        background: #f2f6fa;
+        border-bottom: 1px solid #e2e8f0;
+        font-weight: 700;
+        color: #2f4a66;
+    }
+    .card_bd { padding: 12px; }
+
+    label.f { display: inline-block; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 8px; }
+    .row:last-child { margin-bottom: 0; }
+    .lb { width: 96px; flex: 0 0 96px; text-align: right; color: #55637a; }
+    input[type=text], textarea {
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 12px;
+        padding: 4px 6px;
+        border: 1px solid #b9c6d6;
+        border-radius: 3px;
+        background: #fff;
+        color: #1d2b3a;
+    }
+    input[type=text]:focus, textarea:focus { outline: 2px solid #a8c8ea; border-color: #6f9fd0; }
+    .w_long { width: 520px; max-width: 100%; }
+    .w_mid { width: 220px; }
+    .w_sht { width: 120px; }
+    .hint { font-size: 11px; color: #8a95a1; }
+
+    button {
+        font-family: inherit;
+        font-size: 12px;
+        padding: 4px 12px;
+        border: 1px solid #9fb2c8;
+        border-radius: 3px;
+        background: #f7f9fc;
+        color: #22303f;
+        cursor: pointer;
+    }
+    button:hover { background: #eaf1f9; }
+    button.primary {
+        background: #2f6fb0; border-color: #24578b; color: #fff; font-weight: 700;
+    }
+    button.primary:hover { background: #3a80c8; }
+    button.preset.on { background: #2f6fb0; border-color: #24578b; color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="hd">
+    <div class="line">
+        <span class="title">生产线 DWP2.0</span>
+        <span class="badge">MENU ／ 场景 D：window.open + URL ?p=</span>
+        <span class="sub">本页不依赖工程里任何文件，可放在任意域名 / 端口打开</span>
+    </div>
+</div>
+
+<div class="wrap">
+
+    <!-- ===================== 左：菜单 ===================== -->
+    <div class="side">
+        <div class="side_hd">菜单</div>
+        <div id="menuList"></div>
+        <div class="side_ft">
+            点菜单项 = 用「场景 D」直接打开子页<br />
+            （子页地址取<b>本站点相对路径</b>，参数全塞在 URL 的 <code>?p=</code> 里）<br /><br />
+            要测<b>跨域</b>：先点右边【10.160.200.39（跨域）】改掉地址，
+            再点【▶ 新窗口打开】。
+        </div>
+    </div>
+
+    <!-- ===================== 右：启动台 ===================== -->
+    <div class="main">
+
+        <!-- ① 目标页面 -->
+        <div class="card">
+            <div class="card_hd">① 目标页面</div>
+            <div class="card_bd">
+                <div class="row">
+                    <span class="lb">子页地址</span>
+                    <input type="text" id="pageUrl" class="w_long" spellcheck="false" />
+                </div>
+                <div class="row">
+                    <span class="lb">快捷</span>
+                    <button class="preset" data-preset="same">本站点（同源）</button>
+                    <button class="preset" data-preset="cross">10.160.200.39（跨域）</button>
+                    <button class="preset" data-preset="rel">相对路径</button>
+                    <span class="hint">跨域就填绝对地址；`file://` 双击本页也能用（子页要填 http 绝对地址）</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ② 画面参数 -->
+        <div class="card">
+            <div class="card_hd">② 画面参数（字段名与 GKL_LINE_Canvas.js 完全一致）</div>
+            <div class="card_bd">
+                <div class="row">
+                    <span class="lb">DbKey</span>
+                    <input type="text" id="pDbKey" class="w_mid" spellcheck="false" placeholder="GKL_CHK_114" />
+                    <span class="hint">服务端 GetConn 的连接键（子页默认 GKL_CHK_114）</span>
+                </div>
+                <div class="row">
+                    <span class="lb">line_cd</span>
+                    <input type="text" id="pLineCd" class="w_sht" spellcheck="false" placeholder="如 M111" />
+                    <span class="hint">查询条件（原页 Request.QueryString["line_cd"]）</span>
+                </div>
+                <div class="row">
+                    <span class="lb">G_line_cd</span>
+                    <input type="text" id="pGLineCd" class="w_sht" spellcheck="false" placeholder="留空 = 同 line_cd" />
+                    <span class="hint">banner 上显示的生产线</span>
+                </div>
+                <div class="row">
+                    <span class="lb">G_user_id</span>
+                    <input type="text" id="pUserId" class="w_sht" spellcheck="false" placeholder="999999" />
+                    <span class="hint">登录者（写库时作 user_id）</span>
+                </div>
+                <div class="row">
+                    <span class="lb">asmx（可选）</span>
+                    <input type="text" id="pAsmx" class="w_long" spellcheck="false" placeholder="留空 = WebService_MsSqlserver.asmx（与子页同目录）" />
+                </div>
+                <div class="row">
+                    <span class="lb"></span>
+                    <span class="hint">
+                        走 URL 逐字段（而不是挤进 ?p=）：<code>?line_cd=</code> 优先级最高、<code>?asmx=</code> 换服务地址。
+                        这两个额外挂在 URL 上，不进 JSON。
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ③ 编码 -->
+        <div class="card">
+            <div class="card_hd">③ 编码方式（?p= 的三种写法）</div>
+            <div class="card_bd">
+                <div class="row">
+                    <label class="f"><input type="radio" name="enc" value="uri" checked />
+                        &nbsp;<b>encodeURIComponent(JSON)</b> —— 场景 D 标准写法</label>
+                </div>
+                <div class="row">
+                    <label class="f"><input type="radio" name="enc" value="b64" />
+                        &nbsp;<b>base64(JSON)</b> —— 含中文时更短</label>
+                </div>
+                <div class="row">
+                    <label class="f"><input type="radio" name="enc" value="raw" />
+                        &nbsp;<b>JSON 原文</b> —— 故意不编码，用来看“没编码会被 &amp; 截断”长什么样</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- ④ URL -->
+        <div class="card">
+            <div class="card_hd">④ 生成的 URL</div>
+            <div class="card_bd">
+                <textarea id="outUrl" class="w_long" rows="4" readonly="readonly" spellcheck="false"></textarea>
+                <div class="row" style="margin-top:8px;">
+                    <span class="lb">长度</span>
+                    <span id="lenInfo" class="hint">—</span>
+                </div>
+                <div class="row">
+                    <span class="lb">动作</span>
+                    <button class="primary" id="btnOpen">▶ 新窗口打开（场景 D）</button>
+                    <button id="btnCopy">复制 URL</button>
+                    <button id="btnPreview">本页 iframe 预览</button>
+                    <button id="btnClear">清空缓存</button>
+                </div>
+                <div class="row">
+                    <span class="lb"></span>
+                    <span class="hint">iframe 预览只在<b>同源</b>时有效（跨域会被 X-Frame-Options 拒绝，属正常）。</span>
+                </div>
+                <div id="previewBox" style="display:none; margin-top:10px;">
+                    <iframe id="previewFrame" style="width:100%; height:520px; border:1px solid #b9c6d6; border-radius:3px; background:#fff;"></iframe>
+                </div>
+            </div>
+        </div>
+
+        <!-- ⑤ 自检 -->
+        <div class="card">
+            <div class="card_hd">⑤ 自检（用与子页同款的 qsPick / b64ToUtf8 / tryParseParamJson 反解一遍）</div>
+            <div class="card_bd">
+                <div id="selfTest" class="hint">—</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    /* ==========================================================================
+     * 生产线主数据 MENU ／ 启动台
+     *   启动方式：场景 D —— window.open + URL ?p=
+     *   全部逻辑都在本文件里，不引用任何外部 js / css。
+     * ========================================================================== */
+    (function () {
+        'use strict';
+
+        /* ---------------- 0. 菜单定义（将来加页面只改这里） ---------------- */
+
+        var PAGE = 'GKL_LINE_Canvas.html';           // 默认子页（相对本页）
+
+        var MENU_ITEMS = [
+            {
+                id: 'm_line',
+                name: '生产线主数据',
+                table: 'm_line',
+                page: PAGE,
+                param: { DbKey: 'GKL_CHK_114', G_user_id: '999999' }
+            }
+        ];
+
+        var LS_KEY = 'GKL_LINE_Canvas_Menu.form';    // 表单记忆（localStorage）
+        var CROSS_HOST = 'http://10.160.200.39/CmsdnSheetWebS/';
+
+        /* ---------------- 1. 状态 ---------------- */
+
+        var curItem = MENU_ITEMS[0];
+        var lastUrl = '';
+
+        /* ---------------- 2. 工具（与子页 GKL_LINE_Canvas.js 同款） ---------------- */
+
+        function el(id) { return document.getElementById(id); }
+
+        function qsPick(qs, names) {
+            if (!qs) return '';
+            for (var i = 0; i < names.length; i++) {
+                var v = qs.get(names[i]);
+                if (v !== null && v !== undefined && v !== '') return v;
+            }
+            return '';
+        }
+
+        /* base64 → UTF-8（atob 只认 latin1，含中文得绕一圈） */
+        function b64ToUtf8(s) {
+            var bin = window.atob(s);
+            var esc = '';
+            for (var i = 0; i < bin.length; i++) {
+                esc += '%' + ('00' + bin.charCodeAt(i).toString(16)).slice(-2);
+            }
+            return decodeURIComponent(esc);
+        }
+
+        /* UTF-8 → base64 */
+        function utf8ToB64(str) {
+            var bytes, bin = '';
+            if (window.TextEncoder) {
+                bytes = new TextEncoder().encode(str);
+            } else {
+                var enc = encodeURIComponent(str), buf = [];
+                for (var k = 0; k < enc.length; k++) {
+                    if (enc.charAt(k) === '%') {
+                        buf.push(parseInt(enc.substr(k + 1, 2), 16));
+                        k += 2;
+                    } else {
+                        buf.push(enc.charCodeAt(k));
+                    }
+                }
+                bytes = buf;
+            }
+            for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return btoa(bin);
+        }
+
+        /* 参数 JSON：原文 / %编码 / base64 三种都试；数组和单对象都接受（单对象包一层数组） */
+        function tryParseParamJson(raw) {
+            if (!raw) return null;
+            var s = String(raw).replace(/^\s+|\s+$/g, '');
+            var cands = [s];
+            try { cands.push(decodeURIComponent(s)); } catch (e1) { }
+            try { cands.push(b64ToUtf8(s)); } catch (e2) { }
+            for (var i = 0; i < cands.length; i++) {
+                var t = String(cands[i] || '').replace(/^\s+|\s+$/g, '');
+                if (t.charAt(0) !== '{' && t.charAt(0) !== '[') continue;
+                try {
+                    var obj = JSON.parse(t);
+                    if (Array.isArray(obj)) return obj.length ? obj : null;
+                    if (obj && typeof obj === 'object') return [obj];
+                } catch (e3) { }
+            }
+            return null;
+        }
+
+        /* URL → { url 对象, msg }：相对地址用本页补全（自检用，不影响真正打开的那个串） */
+        function safeParseUrl(u) {
+            try { return { u: new URL(u, location.href), msg: '' }; }
+            catch (e) { return { u: null, msg: e.message }; }
+        }
+
+        /* 字节数：URL 长度按 encodeURI 后的字节算（IE/IIS 看的是字节不是字符） */
+        function byteLen(s) {
+            var n = 0;
+            for (var i = 0; i < s.length; i++) {
+                var c = s.charCodeAt(i);
+                if (c < 0x80) n += 1;
+                else if (c < 0x800) n += 2;
+                else if (c >= 0xD800 && c <= 0xDBFF) { n += 4; i++; }
+                else n += 3;
+            }
+            return n;
+        }
+
+        function setText(id, s) {
+            var e = el(id);
+            if (e) e.textContent = s;
+        }
+
+        /* ---------------- 3. 表单 <-> 状态 ---------------- */
+
+        function encMode() {
+            var r = document.querySelectorAll('input[name=enc]');
+            for (var i = 0; i < r.length; i++) if (r[i].checked) return r[i].value;
+            return 'uri';
+        }
+
+        function readForm() {
+            return {
+                pageUrl: (el('pageUrl').value || '').replace(/^\s+|\s+$/g, ''),
+                DbKey: (el('pDbKey').value || '').replace(/^\s+|\s+$/g, ''),
+                line_cd: (el('pLineCd').value || '').replace(/^\s+|\s+$/g, ''),
+                G_line_cd: (el('pGLineCd').value || '').replace(/^\s+|\s+$/g, ''),
+                G_user_id: (el('pUserId').value || '').replace(/^\s+|\s+$/g, ''),
+                asmx: (el('pAsmx').value || '').replace(/^\s+|\s+$/g, ''),
+                enc: encMode()
+            };
+        }
+
+        function writeForm(f) {
+            if (!f) return;
+            if (f.pageUrl !== undefined) el('pageUrl').value = f.pageUrl;
+            if (f.DbKey !== undefined) el('pDbKey').value = f.DbKey;
+            if (f.line_cd !== undefined) el('pLineCd').value = f.line_cd;
+            if (f.G_line_cd !== undefined) el('pGLineCd').value = f.G_line_cd;
+            if (f.G_user_id !== undefined) el('pUserId').value = f.G_user_id;
+            if (f.asmx !== undefined) el('pAsmx').value = f.asmx;
+            if (f.enc) {
+                var r = document.querySelectorAll('input[name=enc]');
+                for (var i = 0; i < r.length; i++) r[i].checked = (r[i].value === f.enc);
+            }
+        }
+
+        /* 选中菜单项：把该项自带的默认参数灌进表单（页面上已经手改过的值不覆盖成空） */
+        function pickItem(it) {
+            curItem = it;
+            var buttons = document.querySelectorAll('.mi');
+            for (var i = 0; i < buttons.length; i++) {
+                buttons[i].className = 'mi' + (buttons[i].getAttribute('data-id') === it.id ? ' on' : '');
+            }
+            el('pageUrl').value = it.page;
+
+            /* 只覆盖“页面” + 该菜单项自带的那几个参数；
+             * 用户手填的 line_cd / DbKey / asmx 要留住（否则点一下菜单就白填了）。 */
+            var cur = readForm();
+            var merged = {
+                DbKey: cur.DbKey || 'GKL_CHK_114',
+                line_cd: cur.line_cd || '',
+                G_line_cd: cur.G_line_cd || '',
+                G_user_id: cur.G_user_id || '999999',
+                asmx: cur.asmx || '',
+                enc: cur.enc || 'uri'
+            };
+            var p = it.param || {};
+            for (var k in p) if (p.hasOwnProperty(k)) merged[k] = p[k];
+            writeForm(merged);
+            refresh();
+        }
+
+        /* ---------------- 4. 拼参数 / 拼 URL ---------------- */
+
+        /* 只放“有值”的字段：空字符串不进 JSON（子页遇到空值会用默认值，反而更清楚） */
+        function buildParam(f) {
+            var o = {};
+            if (f.DbKey) o.DbKey = f.DbKey;
+            if (f.G_user_id) o.G_user_id = f.G_user_id;
+            if (f.G_line_cd) o.G_line_cd = f.G_line_cd;
+            if (f.line_cd) o.line_cd = f.line_cd;
+            return o;
+        }
+
+        function buildUrl(f) {
+            var base = f.pageUrl || PAGE;
+            var param = [buildParam(f)];
+            var json = JSON.stringify(param);
+
+            var pv;
+            if (f.enc === 'b64') pv = encodeURIComponent(utf8ToB64(json));
+            else if (f.enc === 'raw') pv = json;
+            else pv = encodeURIComponent(json);
+
+            var url = base;
+            if (url.indexOf('?') < 0) url += '?';
+            else url += '&';
+            url += 'p=' + pv;
+
+            /* 逐字段：?line_cd= 在子页里优先级最高（原页 Request.QueryString）；
+             * ?asmx= 换服务地址。两个都额外挂，不进 JSON。 */
+            if (f.line_cd) url += '&line_cd=' + encodeURIComponent(f.line_cd);
+            if (f.asmx) url += '&asmx=' + encodeURIComponent(f.asmx);
+
+            /* 防缓存：换参数重开时免得命中旧页面（子页不认 _t，纯落地用） */
+            url += '&_t=' + Date.now();
+
+            return url;
+        }
+
+        /* ---------------- 5. 刷新：URL 文本 / 长度 / 自检 ---------------- */
+
+        function refresh() {
+            var f = readForm();
+            var url = buildUrl(f);
+            lastUrl = url;
+            el('outUrl').value = url;
+
+            var n = byteLen(url);
+            var info = n + ' 字节';
+            if (n > 2000) {
+                el('lenInfo').style.color = '#c0392b';
+                info += ' —— 超过 2000，部分浏览器 / IIS 会截断，请改用场景 F（postMessage）';
+            } else if (n > 1500) {
+                el('lenInfo').style.color = '#b8860b';
+                info += ' —— 接近上限（~2000）';
+            } else {
+                el('lenInfo').style.color = '#8a95a1';
+            }
+            setText('lenInfo', info);
+
+            selfTest(f, url);
+            saveForm(f);
+        }
+
+        /* ---------------- 6. 自检：把生成的 URL 用子页同款逻辑反解一遍 ---------------- */
+
+        function selfTest(f, url) {
+            var box = el('selfTest');
+            var rows = [];
+            var ok = true;
+
+            function add(name, expect, actual) {
+                var same = String(expect) === String(actual);
+                if (!same) ok = false;
+                rows.push('<tr>'
+                    + '<td style="padding:2px 8px 2px 0;color:#55637a;">' + name + '</td>'
+                    + '<td style="padding:2px 8px 2px 0;">' + esc(expect) + '</td>'
+                    + '<td style="padding:2px 0;color:' + (same ? '#1e7b3c' : '#c0392b') + ';">'
+                    + esc(actual) + (same ? ' ✓' : ' ✗') + '</td>'
+                    + '</tr>');
+            }
+
+            var sp = safeParseUrl(url);
+            if (!sp.u) {
+                box.innerHTML = '<span style="color:#c0392b;">✗ URL 解析失败：' + esc(sp.msg) + '</span>';
+                return;
+            }
+
+            var qs = sp.u.searchParams;
+            var rawP = qsPick(qs, ['p', 'param', 'mainParam', 'MainParam']);
+            var arr = tryParseParamJson(rawP);
+            var got = (arr && arr[0]) || {};
+            var expect = buildParam(f);
+
+            add('页签数（子页只吃 arr[0]）', '1', arr ? String(arr.length) : '0');
+            add('DbKey', expect.DbKey, got.DbKey);
+            add('G_user_id', expect.G_user_id, got.G_user_id);
+            add('G_line_cd', expect.G_line_cd, got.G_line_cd);
+            add('line_cd（?p= 内）', expect.line_cd, got.line_cd);
+            add('line_cd（URL 参数，优先级最高）', f.line_cd, qsPick(qs, ['line_cd', 'lineCd']));
+            add('asmx', f.asmx, qsPick(qs, ['asmx', 'ASMX', 'asmxBase']));
+
+            /* 子页最终用的查询条件：URL ?line_cd= 优先，其次 MainParam 里的 G_line_cd / line_cd */
+            var effLineCd = qsPick(qs, ['line_cd', 'lineCd'])
+                || got.G_line_cd || got.line_cd || '';
+            add('⇒ 子页实际查询的 line_cd', f.line_cd || f.G_line_cd, effLineCd);
+
+            var head = ok
+                ? '<div style="color:#1e7b3c;font-weight:700;margin-bottom:6px;">✓ 全部一致 —— URL 这一段没问题（子页一定拿得到参数）</div>'
+                : '<div style="color:#c0392b;font-weight:700;margin-bottom:6px;">✗ 有字段对不上，见下面标红的行</div>';
+
+            box.innerHTML = head
+                + '<table style="border-collapse:collapse;font-size:12px;">'
+                + '<tr style="color:#8a95a1;"><td></td><td>期望</td><td>反解结果</td></tr>'
+                + rows.join('') + '</table>';
+        }
+
+        function esc(s) {
+            return String(s === null || s === undefined ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        /* ---------------- 7. 表单记忆（localStorage；file:// 下某些浏览器会禁用，已 try/catch） ---------------- */
+
+        function saveForm(f) {
+            try { localStorage.setItem(LS_KEY, JSON.stringify(f)); } catch (e) { }
+        }
+
+        function loadForm() {
+            try {
+                var raw = localStorage.getItem(LS_KEY);
+                if (!raw) return null;
+                var f = JSON.parse(raw);
+                return (f && typeof f === 'object') ? f : null;
+            } catch (e) { return null; }
+        }
+
+        /* ---------------- 8. 动作 ---------------- */
+
+        function openSheet() {
+            if (!lastUrl) refresh();
+            var win = window.open(lastUrl, '_blank');
+            if (!win) {
+                alert('浏览器拦截了新窗口。\n\n请允许本站点弹出窗口，或改用下面的【本页 iframe 预览】。\n\n也可以手工复制 URL 粘到新标签页。');
+            } else {
+                try { win.focus(); } catch (e) { }
+            }
+            console.log('[MENU] 场景 D 打开：' + lastUrl);
+        }
+
+        function copyUrl() {
+            var ta = el('outUrl');
+            var s = lastUrl || ta.value || '';
+            if (!s) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(s).then(function () {
+                    alert('已复制到剪贴板');
+                }, function () { fallbackCopy(ta); });
+            } else {
+                fallbackCopy(ta);
+            }
+        }
+
+        function fallbackCopy(ta) {
+            ta.removeAttribute('readonly');
+            ta.select();
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { }
+            ta.setAttribute('readonly', 'readonly');
+            alert(ok ? '已复制到剪贴板' : '复制失败，请手工选中复制');
+        }
+
+        function togglePreview() {
+            var box = el('previewBox');
+            if (box.style.display === 'none' || !box.style.display) {
+                if (!lastUrl) refresh();
+                el('previewFrame').src = lastUrl;
+                box.style.display = '';
+            } else {
+                box.style.display = 'none';
+                el('previewFrame').src = 'about:blank';
+            }
+        }
+
+        function clearSaved() {
+            try { localStorage.removeItem(LS_KEY); } catch (e) { }
+            el('pLineCd').value = '';
+            el('pGLineCd').value = '';
+            el('pAsmx').value = '';
+            el('pDbKey').value = 'GKL_CHK_114';
+            el('pUserId').value = '999999';
+            el('pageUrl').value = PAGE;
+            var r = document.querySelectorAll('input[name=enc]');
+            for (var i = 0; i < r.length; i++) r[i].checked = (r[i].value === 'uri');
+            refresh();
+        }
+
+        /* ---------------- 9. 菜单渲染 + 快捷地址 ---------------- */
+
+        function sameOriginBase() {
+            var href = location.href.split('#')[0].split('?')[0];
+            var i = href.lastIndexOf('/');
+            return i >= 0 ? href.slice(0, i + 1) : '';
+        }
+
+        function renderMenu() {
+            var box = el('menuList');
+            var html = '';
+            for (var i = 0; i < MENU_ITEMS.length; i++) {
+                var it = MENU_ITEMS[i];
+                html += '<button type="button" class="mi" data-id="' + esc(it.id) + '">'
+                    + '<div class="nm">' + esc(it.name) + '</div>'
+                    + '<div class="tb">' + esc(it.table) + '</div>'
+                    + '</button>';
+            }
+            box.innerHTML = html;
+
+            var bs = box.querySelectorAll('.mi');
+            for (var j = 0; j < bs.length; j++) {
+                bs[j].onclick = (function (item) {
+                    return function () {
+                        pickItem(item);      // 先把该菜单项的默认参数灌进表单
+                        openSheet();         // 再用「场景 D」直接打开（在用户点击手势里，不会被弹窗拦截）
+                    };
+                })(MENU_ITEMS[j]);
+            }
+        }
+
+        function markPreset(btn) {
+            var bs = document.querySelectorAll('.preset');
+            for (var i = 0; i < bs.length; i++) bs[i].className = 'preset';
+            if (btn) btn.className = 'preset on';
+        }
+
+        /* ---------------- 10. 事件 ---------------- */
+
+        function bindEvents() {
+            var ids = ['pageUrl', 'pDbKey', 'pLineCd', 'pGLineCd', 'pUserId', 'pAsmx'];
+            for (var i = 0; i < ids.length; i++) {
+                var e2 = el(ids[i]);
+                if (!e2) continue;
+                e2.oninput = refresh;
+                e2.onchange = refresh;
+            }
+            var r = document.querySelectorAll('input[name=enc]');
+            for (var j = 0; j < r.length; j++) r[j].onchange = refresh;
+
+            var bs = document.querySelectorAll('.preset');
+            for (var k = 0; k < bs.length; k++) {
+                bs[k].onclick = function () {
+                    var p = this.getAttribute('data-preset');
+                    if (p === 'cross') el('pageUrl').value = CROSS_HOST + PAGE;
+                    else if (p === 'rel') el('pageUrl').value = PAGE;
+                    else el('pageUrl').value = sameOriginBase() + PAGE;
+                    markPreset(this);
+                    refresh();
+                };
+            }
+
+            el('btnOpen').onclick = openSheet;
+            el('btnCopy').onclick = copyUrl;
+            el('btnPreview').onclick = togglePreview;
+            el('btnClear').onclick = clearSaved;
+
+            /* Ctrl+Enter = 打开 */
+            document.onkeydown = function (ev) {
+                var e3 = ev || window.event;
+                if (e3.keyCode === 13 && e3.ctrlKey) {
+                    openSheet();
+                    if (e3.preventDefault) e3.preventDefault();
+                    return false;
+                }
+            };
+        }
+
+        /* ---------------- 11. 启动 ---------------- */
+
+        function init() {
+            renderMenu();
+            bindEvents();
+
+            var f = loadForm();
+            if (f) {
+                if (!f.pageUrl) f.pageUrl = PAGE;
+                writeForm(f);
+                /* 记忆里没存菜单高亮，按第一项标上 */
+                var bs = document.querySelectorAll('.mi');
+                for (var i = 0; i < bs.length; i++) {
+                    bs[i].className = 'mi'
+                        + (bs[i].getAttribute('data-id') === MENU_ITEMS[0].id ? ' on' : '');
+                }
+                refresh();
+            } else {
+                pickItem(MENU_ITEMS[0]);     // 内部会 refresh()
+            }
+
+            console.log('[MENU] 就绪。启动方式 = 场景 D（window.open + URL ?p=）'
+                + '；菜单项 ' + MENU_ITEMS.length + ' 个。');
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init, false);
+        } else {
+            init();
+        }
+
+    })();
+</script>
+
+</body>
+</html>

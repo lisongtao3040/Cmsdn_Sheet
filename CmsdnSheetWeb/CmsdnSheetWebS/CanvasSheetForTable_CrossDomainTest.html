@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>跨域调用测试页 · 场景 D（window.open + URL ?p=）</title>
+    <!--
+      ============================================================================
+      跨域调用测试页 —— 对应《CanvasSheet呼出例子.md》第 6 节
+                         「场景 D：跨域 window.open（URL ?p=）」
+      ============================================================================
+      这个页面**不引用本工程任何文件**（没有 jQuery、没有 css、没有 fetch），
+      所以可以直接拷到任意域名 / 任意端口 / 甚至 file:// 下打开，
+      用来验证「跨域时把整个 MainParam 数组塞进 URL」这条路能不能通。
+
+      它做四件事：
+        ① 表单化地拼 MainParam（字段名与子页解析完全一致，见 CanvasSheetForTable.js
+           的 parseMainParamFromUrl()），也可以手工改生成的 URL；
+        ② 支持场景 D 的三种编码：?p= + encodeURIComponent(JSON) / base64 / 原文，
+           并显示最终 URL 长度（>2000 字节会红字提示改用场景 F 的 postMessage）；
+        ③ 【新窗口打开】= 真正的 window.open 跨域调用；【本页 iframe 预览】只在
+           同源时可用（子站若设置了 X-Frame-Options 会被浏览器拒）；
+        ④ 【自检】不依赖子页：用与子页**同款**的解析逻辑把生成的 URL 反解一遍，
+           再逐字段跟表单比对 —— 全绿说明「编码 → 解析」这一段没问题，剩下出错
+           就一定是网络 / DbKey / 表名 / 服务端的问题。
+
+      注意：跨域时子页读不到 sessionStorage / opener，只能靠 URL（本节）
+            或 postMessage（场景 F）；这里故意**不写 guid**，就是要走纯 URL 那条路。
+      ============================================================================
+    -->
+    <style>
+        * { box-sizing: border-box; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: "Microsoft YaHei", "Meiryo", sans-serif;
+            font-size: 13px;
+            color: #333;
+            background: #eef1f5;
+        }
+
+        /* ---------------- 顶部工具条 ---------------- */
+        header.launcher {
+            padding: 8px 12px 8px 12px;
+            background: linear-gradient(#fdfdfd, #e7ecf2);
+            border-bottom: 2px solid #98c46b;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+        }
+
+        header.launcher .line {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 3px 0;
+        }
+
+        header.launcher .title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #2c4a1a;
+        }
+
+        header.launcher .badge {
+            font-size: 11px;
+            font-weight: normal;
+            color: #fff;
+            background: #6a9b2f;
+            border-radius: 9px;
+            padding: 1px 8px;
+        }
+
+        header.launcher .sub {
+            font-size: 12px;
+            color: #5f6368;
+        }
+
+        label { white-space: nowrap; }
+
+        label.chk {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+
+        input[type=text], input[type=url], select, textarea {
+            font-family: inherit;
+            font-size: 13px;
+            height: 24px;
+            border: 1px solid #b3bcc6;
+            border-radius: 3px;
+            padding: 0 4px;
+            background: #fff;
+            color: #333;
+        }
+
+        input[type=text]:focus, input[type=url]:focus, select:focus, textarea:focus {
+            outline: 2px solid #a8d162;
+            border-color: #8cc63f;
+        }
+
+        input[readonly] { background: #f4f6f8; color: #444; }
+
+        textarea {
+            height: auto;
+            padding: 4px;
+            line-height: 1.45;
+            resize: vertical;
+            word-break: break-all;
+        }
+
+        button {
+            font-family: inherit;
+            font-size: 13px;
+            height: 26px;
+            padding: 0 12px;
+            cursor: pointer;
+            border: 1px solid #9aa7b4;
+            border-radius: 3px;
+            background: linear-gradient(#ffffff, #dfe6ee);
+            color: #2b3a48;
+        }
+
+        button:hover { background: linear-gradient(#ffffff, #cfdae6); }
+        button:active { background: linear-gradient(#dfe6ee, #ffffff); }
+
+        button.primary {
+            color: #fff;
+            font-weight: bold;
+            border-color: #5b8f22;
+            background: linear-gradient(#8cc63f, #6a9b2f);
+        }
+
+        button.primary:hover { background: linear-gradient(#9ad24a, #78ab35); }
+
+        button.ghost {
+            height: 22px;
+            padding: 0 8px;
+            font-size: 12px;
+        }
+
+        /* ---------------- 主体：左表单 / 右输出 ---------------- */
+        main {
+            display: flex;
+            gap: 10px;
+            padding: 10px 12px 24px 12px;
+            align-items: flex-start;
+        }
+
+        main > .col { min-width: 0; }
+        main > .col.left { flex: 1 1 640px; }
+        main > .col.right { flex: 1 1 460px; }
+
+        section.card {
+            background: #fff;
+            border: 1px solid #d3dae1;
+            border-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+            margin-bottom: 10px;
+        }
+
+        section.card > h2 {
+            margin: 0;
+            padding: 6px 10px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #2c4a1a;
+            background: linear-gradient(#f8faf5, #eef3e6);
+            border-bottom: 1px solid #d3dae1;
+            border-radius: 4px 4px 0 0;
+        }
+
+        section.card > h2 .hint {
+            font-weight: normal;
+            font-size: 11.5px;
+            color: #6b7b6b;
+            margin-left: 6px;
+        }
+
+        section.card > .body { padding: 8px 10px 10px 10px; }
+
+        /* 参数栅格 */
+        .grid {
+            display: grid;
+            grid-template-columns: 112px minmax(120px, 1fr) 112px minmax(120px, 1fr);
+            gap: 6px 8px;
+            align-items: center;
+        }
+
+        .grid > .full { grid-column: 1 / -1; }
+        .grid > .k { text-align: right; color: #44505c; }
+        .grid > .k .req { color: #c5221f; font-weight: bold; }
+        .grid > .k .opt { color: #8b96a1; font-size: 11px; }
+
+        .note {
+            margin: 6px 0 0 0;
+            padding: 6px 8px;
+            font-size: 12px;
+            line-height: 1.6;
+            color: #4a5560;
+            background: #f6f9f1;
+            border-left: 3px solid #a8d162;
+            border-radius: 0 3px 3px 0;
+        }
+
+        .note b { color: #2c4a1a; }
+
+        .note code, .mono {
+            font-family: Consolas, "Courier New", monospace;
+            color: #8a2a1f;
+        }
+
+        .warn { color: #c5221f; font-weight: bold; }
+        .ok { color: #1e8e3e; font-weight: bold; }
+        .dim { color: #8b96a1; }
+
+        /* 编码方式单选 */
+        .radios { display: flex; flex-direction: column; gap: 5px; }
+        .radios label { display: flex; align-items: flex-start; gap: 6px; white-space: normal; cursor: pointer; }
+        .radios label input { margin-top: 2px; }
+        .radios label .txt { line-height: 1.5; }
+        .radios label .txt b { color: #2c4a1a; }
+        .radios label .txt .dim { font-size: 11.5px; }
+
+        /* 输出区 */
+        #outUrl { width: 100%; height: 96px; font-family: Consolas, "Courier New", monospace; font-size: 12px; }
+
+        .meter {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 6px 0 8px 0;
+            font-size: 12px;
+            color: #4a5560;
+        }
+
+        .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        /* 自检结果表 */
+        table.check {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        table.check th, table.check td {
+            border: 1px solid #dfe5ea;
+            padding: 3px 6px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        table.check th { background: #f4f7fa; color: #44505c; font-weight: bold; }
+        table.check td.mono { font-family: Consolas, "Courier New", monospace; word-break: break-all; }
+        table.check td.st { width: 46px; text-align: center; font-weight: bold; }
+        table.check tr.bad td { background: #fdf1f0; }
+        table.check tr.good td.st { color: #1e8e3e; }
+        table.check tr.bad td.st { color: #c5221f; }
+
+        #checkSummary {
+            margin: 8px 0 0 0;
+            padding: 6px 8px;
+            font-size: 12.5px;
+            border-radius: 3px;
+            background: #f4f7fa;
+            border-left: 3px solid #9aa7b4;
+        }
+
+        #checkSummary.good { background: #eef8f0; border-left-color: #34a853; color: #1e6b31; }
+        #checkSummary.bad { background: #fdf1f0; border-left-color: #ea4335; color: #a5271d; }
+
+        /* 帮助 */
+        details.help { margin-bottom: 10px; }
+        details.help > summary {
+            cursor: pointer;
+            padding: 6px 10px;
+            font-weight: bold;
+            color: #2c4a1a;
+            background: linear-gradient(#f8faf5, #eef3e6);
+            border: 1px solid #d3dae1;
+            border-radius: 4px;
+            list-style: none;
+            user-select: none;
+        }
+
+        details.help[open] > summary { border-radius: 4px 4px 0 0; border-bottom-color: #e4ebe4; }
+        details.help > .body {
+            padding: 8px 10px 10px 10px;
+            background: #fff;
+            border: 1px solid #d3dae1;
+            border-top: 0;
+            border-radius: 0 0 4px 4px;
+            font-size: 12.5px;
+            line-height: 1.7;
+        }
+
+        details.help h3 { margin: 10px 0 4px 0; font-size: 12.5px; color: #2c4a1a; }
+        details.help h3:first-child { margin-top: 0; }
+        details.help ol, details.help ul { margin: 4px 0; padding-left: 22px; }
+        details.help li { margin: 2px 0; }
+
+        @media (max-width: 1000px) {
+            main { flex-direction: column; }
+            main > .col.right { width: 100%; }
+            .grid { grid-template-columns: 96px minmax(100px, 1fr); }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ======================= 顶部：目标地址 + 主操作 ======================= -->
+    <header class="launcher">
+        <div class="line">
+            <span class="title">跨域调用测试页</span>
+            <span class="badge">场景 D：window.open + URL ?p=</span>
+            <span class="sub">本页不依赖工程里任何文件，可放在任意域名/端口打开</span>
+        </div>
+
+        <div class="line">
+            <label for="inpBase">目标页面</label>
+            <input type="url" id="inpBase" style="flex:1 1 520px;min-width:280px;"
+                   value="" spellcheck="false"
+                   placeholder="http://10.160.200.39/CmsdnSheetWebS/CanvasSheetForTable.html" />
+            <button type="button" id="btnBaseHere" class="ghost" title="用本页所在站点（同源，便于先排除跨域因素）">用本站点</button>
+            <button type="button" id="btnBase39" class="ghost" title="换成 10.160.200.39 的地址">10.160.200.39</button>
+            <button type="button" id="btnBaseFile" class="ghost" title="改成相对路径 CanvasSheetForTable.html（本页与子页同目录时可用，file:// 双击也能用）">相对路径</button>
+        </div>
+
+        <div class="line">
+            <button type="button" id="btnOpen" class="primary" title="真正的 window.open 跨域调用：新标签页打开子页">▶ 新窗口打开（window.open）</button>
+            <button type="button" id="btnGen">重新生成 URL</button>
+            <button type="button" id="btnCopy">复制 URL</button>
+            <span id="msg" style="font-size:12px;"></span>
+        </div>
+    </header>
+
+    <main>
+        <!-- =========================== 左栏 =========================== -->
+        <div class="col left">
+
+            <!-- ---------- ① 参数 ---------- -->
+            <section class="card">
+                <h2>① 参数（MainParam）<span class="hint">字段名与子页 parseMainParamFromUrl() 完全一致</span></h2>
+                <div class="body">
+                    <div class="grid">
+                        <label class="k" for="inpDbKey">DbKey <span class="req">*</span></label>
+                        <input type="text" id="inpDbKey" value="ZX_CHK_2SY" spellcheck="false"
+                               title="服务端 GetConn 的连接键" />
+
+                        <label class="k" for="inpTable">表名 <span class="req">*</span></label>
+                        <input type="text" id="inpTable" value="m_templete" spellcheck="false"
+                               title="物理表名，dbo.表名 也可以" />
+
+                        <label class="k" for="inpUser">G_user_id</label>
+                        <input type="text" id="inpUser" value="999999" spellcheck="false" />
+
+                        <label class="k" for="selMode">模式</label>
+                        <select id="selMode" title="只读 = G_IsNoUpd:true；可编辑会出现【保存修改】【删除选中行】">
+                            <option value="ro" selected>只读（G_IsNoUpd: true）</option>
+                            <option value="rw">可编辑（G_IsNoUpd: false）</option>
+                        </select>
+
+                        <label class="k" for="selPageSize">每批行数</label>
+                        <select id="selPageSize" title="G_pageSize；0 = 一次取全表">
+                            <option>0</option>
+                            <option>30</option>
+                            <option>100</option>
+                            <option>200</option>
+                            <option selected>500</option>
+                            <option>1000</option>
+                            <option>2000</option>
+                        </select>
+
+                        <label class="k" for="inpKeysetCol">G_KeysetCol <span class="opt">选填</span></label>
+                        <input type="text" id="inpKeysetCol" value="" spellcheck="false"
+                               placeholder="大表无主键时的唯一列" title="游标分页用的列；留空 = 自动用单列主键" />
+
+                        <label class="k full" for="inpShowCols" style="text-align:left;">G_SHOW_COLS <span class="opt">选填 · 逗号/分号/空格分隔</span></label>
+                        <input type="text" id="inpShowCols" class="full" value="" spellcheck="false"
+                               placeholder="只显示这些列：temp_id,kbn,hinmei（留空 = 全部列）" />
+
+                        <label class="k full" for="inpFixWhere" style="text-align:left;">G_FixWhere <span class="opt">选填 · 列=值;列2=值2</span></label>
+                        <input type="text" id="inpFixWhere" class="full" value="" spellcheck="false"
+                               placeholder="固定条件：del_flg=0;line_cd=01（也认 列:值 / JSON 对象 / JSON 数组）" />
+
+                        <label class="k full" for="inpOCols" style="text-align:left;">G_o_columns <span class="opt">选填 · JSON 对象（列宽/对齐/只读）</span></label>
+                        <textarea id="inpOCols" class="full" rows="4" spellcheck="false"
+                                  placeholder='{ "suisuu": { "style": { "width": "100px", "textAlign": "right" } } }'></textarea>
+
+                        <div class="full" style="display:flex;flex-wrap:wrap;gap:12px;padding-top:2px;">
+                            <label class="chk"><input type="checkbox" id="chkScrollLoad" checked /> 滚动加载 G_scrollLoad</label>
+                            <label class="chk"><input type="checkbox" id="chkWrapText" checked /> 自动换行 G_wrapText</label>
+                            <label class="chk"><input type="checkbox" id="chkAutoFitCols" checked /> 列宽自适应 G_autoFitCols</label>
+                            <label class="chk" title="【删除全表数据】很危险，默认不传 true"><input type="checkbox" id="chkDelAll" /> 显示【删除全表数据】</label>
+                            <label class="chk"><input type="checkbox" id="chkKari" /> 制作假计划</label>
+                            <label class="chk"><input type="checkbox" id="chkKariToReal" /> 假计划→真计划</label>
+                            <label class="chk"><input type="checkbox" id="chkIkkatu" /> 一括→假计划→真计划</label>
+                        </div>
+
+                        <div class="full" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:5px;border-top:1px dashed #e2e8ee;margin-top:2px;">
+                            <label class="chk"><input type="checkbox" id="chkTab2" /> 追加第 2 个页签（验证多页签数组）</label>
+                            <label for="inpTable2">第 2 页签表名</label>
+                            <input type="text" id="inpTable2" value="m_temp" spellcheck="false" style="width:150px;" disabled />
+                            <label class="chk" style="opacity:.6;"><input type="checkbox" id="chkTab2Rw" disabled /> 第 2 页签可编辑</label>
+                        </div>
+                    </div>
+
+                    <div class="note">
+                        <b>必填只有两个</b>（DbKey + 表名），其余全部走默认值。
+                        本页故意<b>不传 guid</b>：跨域时子页读不到 sessionStorage / opener，
+                        只能靠 URL 里的参数 —— 这正是本节场景 D 要验证的东西。
+                    </div>
+                </div>
+            </section>
+
+            <!-- ---------- ② 编码方式 ---------- -->
+            <section class="card">
+                <h2>② 编码方式<span class="hint">子页 tryParseParamJson() 三种都认，选一种生成</span></h2>
+                <div class="body">
+                    <div class="radios">
+                        <label>
+                            <input type="radio" name="enc" value="uri" checked />
+                            <span class="txt">
+                                <b>?p= + encodeURIComponent(JSON)</b> —— 场景 D 的标准写法<br />
+                                <span class="dim">最稳。参数在地址栏里可见（%5B%7B%22…），中文会变成 %E4%B8%AD。</span>
+                            </span>
+                        </label>
+                        <label>
+                            <input type="radio" name="enc" value="b64" />
+                            <span class="txt">
+                                <b>?p= + base64</b> —— 同样编码后再 base64<br />
+                                <span class="dim">中文多的时候比 %XX 短；子页先 atob 再按 UTF-8 解（b64ToUtf8）。</span>
+                            </span>
+                        </label>
+                        <label>
+                            <input type="radio" name="enc" value="raw" />
+                            <span class="txt">
+                                <b>?p= + 原文（不编码）</b> —— <span class="warn">故意让它出错</span><br />
+                                <span class="dim">JSON 里的 &amp; 会把参数截断，用来演示「忘了 encodeURIComponent」的现象。</span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="note" style="margin-top:8px;">
+                        另外两个键名 <code>?param=</code> / <code>?mainParam=</code> 是等价的，
+                        想验证就在下面的 URL 里手工改一下键名。
+                    </div>
+                </div>
+            </section>
+
+            <!-- ---------- ③ 帮助 ---------- -->
+            <details class="help" id="helpBox">
+                <summary>③ 这个页面怎么用 / 排查顺序（点开）</summary>
+                <div class="body">
+                    <h3>用法（3 步）</h3>
+                    <ol>
+                        <li>确认「目标页面」地址：<code>用本站点</code> 先同源验证一遍，
+                            再点 <code>10.160.200.39</code> 换成真正跨域的地址（不同协议/域名/端口都算跨域）。</li>
+                        <li>填 DbKey + 表名（其余可留默认），点 <b>▶ 新窗口打开</b>。</li>
+                        <li>子页正常出数据 = 场景 D 通了；出错就看下面的「排查顺序」。</li>
+                    </ol>
+
+                    <h3>先看自检（右栏）</h3>
+                    <p>
+                        自检用的是<b>和子页同一套解析逻辑</b>（<code>qsPick / qsBool / b64ToUtf8 / tryParseParamJson</code>，
+                        照抄自 <code>CanvasSheetForTable.js</code>）。它绿 = URL 拼对了、编码能解回来；
+                        它红 = 参数在 URL 这一段就坏了（比如「原文」模式下 <code>&amp;</code> 截断）。
+                        自检绿了但子页还是空白，问题就不在 URL，而在网络 / DbKey / 表名 / 服务端。
+                    </p>
+
+                    <h3>排查顺序</h3>
+                    <ol>
+                        <li><b>子页一片白</b>：F12 → Console 看第一条红色错误；改过代码就 <code>Ctrl+F5</code> 强刷。
+                            子页头部应显示「表名 + 行数」，没有的话看有没有提示“未取到页面参数”。</li>
+                        <li><b>提示“未取到页面参数……演示数据”</b>：
+                            地址栏 <code>?p=</code> 的值被截断了（没 <code>encodeURIComponent</code>），
+                            或字段名拼错（大小写敏感：<code>DbKey</code> / <code>G_DB_TABLE_NAME</code>）。
+                            在子页 Console 执行 <code>new URL(location.href).searchParams.get('p')</code> 看真实值。</li>
+                        <li><b>有页签没数据 / 取数失败</b>：Network 看 <code>WebService_MsSqlserver.asmx</code> 的响应；
+                            DbKey 在 <code>GetConn</code> 里必须存在，表名必须存在且有 SELECT 权限。</li>
+                        <li><b>URL 超长</b>：右栏长度超过 2000 字节会变红。IIS 默认请求行上限约 16KB，
+                            但各浏览器 / 代理更早就出问题 → 改用场景 F（<code>?wait=1</code> + <code>postMessage</code>）。</li>
+                        <li><b>新窗口被拦</b>：<code>window.open</code> 必须在真实点击里调用（本页已经满足），
+                            仍被拦就是浏览器/扩展的弹窗拦截，允许本站即可。</li>
+                    </ol>
+
+                    <h3>为什么不用 guid</h3>
+                    <p>
+                        跨域时子页<b>读不到</b>父页的 <code>window.opener</code>（浏览器抛 SecurityError，
+                        子页已用 try/catch 兜住），也读不到父页写的 <code>sessionStorage</code>
+                        （每个域各自独立）。所以跨域只有两条路：<b>URL 参数</b>（本页，场景 D）
+                        或 <b>postMessage</b>（场景 F）。
+                    </p>
+
+                    <h3>已知限制</h3>
+                    <ul>
+                        <li>【本页 iframe 预览】按钮只在同源时可用；跨域时子站若发了
+                            <code>X-Frame-Options: SAMEORIGIN</code> 会被浏览器拒绝，属正常。</li>
+                        <li>本页不做任何网络请求，所以「自检」只能证明编码/解析这一段，证明不了子页能不能连上数据库。</li>
+                    </ul>
+                </div>
+            </details>
+        </div>
+
+        <!-- =========================== 右栏 =========================== -->
+        <div class="col right">
+
+            <!-- ---------- ④ 生成的 URL ---------- -->
+            <section class="card">
+                <h2>④ 生成的 URL<span class="hint">可以直接改；改了之后点【按此 URL 打开】</span></h2>
+                <div class="body">
+                    <textarea id="outUrl" spellcheck="false"
+                              placeholder="填好参数后这里会自动生成……"></textarea>
+
+                    <div class="meter">
+                        <span id="meterLen">长度：-</span>
+                        <span id="meterTip" class="dim"></span>
+                    </div>
+
+                    <div class="btns">
+                        <button type="button" id="btnOpen2" class="primary">▶ 打开（用框里的 URL）</button>
+                        <button type="button" id="btnCopy2">复制</button>
+                        <button type="button" id="btnPreview" title="iframe 预览：只在同源时可用">本页 iframe 预览</button>
+                        <button type="button" id="btnClosePreview" style="display:none;">关掉预览</button>
+                    </div>
+
+                    <div id="previewWrap" style="display:none;margin-top:8px;">
+                        <iframe id="previewFrame" title="子页预览"
+                                style="width:100%;height:520px;border:1px solid #c3ccd6;border-radius:3px;background:#fff;"></iframe>
+                    </div>
+
+                    <div class="note">
+                        子页认的键名有 <code>p</code> / <code>param</code> / <code>mainParam</code> / <code>MainParam</code>；
+                        里面的 JSON 可以是<b>数组</b>（多页签）也可以是<b>单个对象</b>，子页都会自动包成数组。
+                    </div>
+                </div>
+            </section>
+
+            <!-- ---------- ⑤ 自检 ---------- -->
+            <section class="card">
+                <h2>⑤ 自检<span class="hint">用子页同款解析逻辑把 URL 反解一遍</span></h2>
+                <div class="body">
+                    <div class="btns" style="margin-bottom:6px;">
+                        <button type="button" id="btnCheck" class="primary">重新自检</button>
+                        <span class="dim" style="font-size:11.5px;line-height:26px;">不访问网络，只验证「编码 → 解析」</span>
+                    </div>
+
+                    <table class="check">
+                        <thead>
+                            <tr>
+                                <th>字段</th>
+                                <th>表单里的值</th>
+                                <th>从 URL 解回来的值</th>
+                                <th>结果</th>
+                            </tr>
+                        </thead>
+                        <tbody id="checkBody">
+                        </tbody>
+                    </table>
+
+                    <div id="checkSummary">还没自检。</div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        /* ==========================================================================
+         * 跨域调用测试页（场景 D：window.open + URL ?p=）
+         *   全部逻辑都在本文件里，不引用任何外部 js / css。
+         * ========================================================================== */
+
+        function byId(id) { return document.getElementById(id); }
+
+        function trim(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
+
+        /* innerHTML 转义（自检表里要显示用户输入的值） */
+        function esc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        /* 页头提示：不弹 alert（和子页一样，不阻塞脚本） */
+        function setMsg(text, isErr) {
+            var el = byId('msg');
+            if (!el) return;
+            el.textContent = text || '';
+            el.style.color = isErr ? '#c5221f' : '#1e8e3e';
+        }
+
+        /* 本页同目录下的子页地址（默认值；双击本文件用 file:// 打开时也能得到 file:// 地址） */
+        function baseHere() {
+            var href = String(location.href).split('#')[0].split('?')[0];
+            var cut = href.lastIndexOf('/');
+            if (cut < 0) return 'CanvasSheetForTable.html';
+            return href.substring(0, cut + 1) + 'CanvasSheetForTable.html';
+        }
+
+        var HOST_39 = 'http://10.160.200.39/CmsdnSheetWebS/CanvasSheetForTable.html';
+        var DEFAULT_PAGE_SIZE = 500;
+
+        /* ------------------------------------------------------------------
+         * ① 表单 → MainParam 数组
+         *    字段名 / 默认值与子页 parseMainParamFromUrl() 对齐；
+         *    这里把可选项也给全，做到“表单上看到的就是 URL 里传的”。
+         * ------------------------------------------------------------------ */
+
+        /* "a,b;c d" → ['a','b','c','d']（与子页 splitListText 一致） */
+        function parseShowCols(text) {
+            var out = [];
+            var parts = String(text || '').split(/[,;\s]+/);
+            for (var i = 0; i < parts.length; i++) {
+                var p = trim(parts[i]);
+                if (p) out.push(p);
+            }
+            return out;
+        }
+
+        /* "del_flg=0;line_cd=01" / "del_flg:0" → [{name,value}]（与子页 parseFixWhereText 一致） */
+        function parseFixWhere(text) {
+            var out = [];
+            var parts = String(text || '').split(/[;&\n\r]+/);
+            for (var i = 0; i < parts.length; i++) {
+                var s = trim(parts[i]);
+                if (!s) continue;
+                var idx = s.indexOf('=');
+                if (idx < 0) idx = s.indexOf(':');
+                if (idx <= 0) continue;
+                var name = trim(s.slice(0, idx));
+                var value = trim(s.slice(idx + 1));
+                if (name) out.push({ name: name, value: value });
+            }
+            return out;
+        }
+
+        /* G_o_columns：留空 = {}；写了就必须是合法 JSON 对象 */
+        function parseOCols(text) {
+            var s = trim(text);
+            if (!s) return { ok: true, value: {} };
+            try {
+                var o = JSON.parse(s);
+                var kind = Object.prototype.toString.call(o);
+                if (!o || typeof o !== 'object' || kind === '[object Array]') {
+                    return { ok: false, value: null, err: 'G_o_columns 必须是 JSON 对象，例如 { "列名": { "style": { "width": "100px" } } }' };
+                }
+                return { ok: true, value: o };
+            } catch (e) {
+                return { ok: false, value: null, err: 'G_o_columns 不是合法 JSON：' + (e && e.message ? e.message : e) };
+            }
+        }
+
+        /* 读表单 → { arr: [MainParam...], err: '' } */
+        function readParams() {
+            var dbKey = trim(byId('inpDbKey').value);
+            var table = trim(byId('inpTable').value);
+            if (!dbKey && !table) {
+                return { arr: null, err: 'DbKey 和表名至少填一个：子页靠它们判断“URL 里到底有没有参数”' };
+            }
+
+            var pageSize = parseInt(byId('selPageSize').value, 10);
+            if (isNaN(pageSize)) pageSize = DEFAULT_PAGE_SIZE;
+
+            var oCols = parseOCols(byId('inpOCols').value);
+            if (!oCols.ok) return { arr: null, err: oCols.err };
+
+            var p = {
+                DbKey: dbKey,
+                G_user_id: trim(byId('inpUser').value) || '999999',
+                G_DB_TABLE_NAME: table,
+                G_IsNoUpd: byId('selMode').value !== 'rw',
+                G_pageSize: pageSize,
+                G_scrollLoad: byId('chkScrollLoad').checked,
+                G_wrapText: byId('chkWrapText').checked,
+                G_autoFitCols: byId('chkAutoFitCols').checked,
+                G_DelAll_DB_Data_Btn: byId('chkDelAll').checked,
+                G_SHOW_COLS: parseShowCols(byId('inpShowCols').value),
+                G_FixWhere: parseFixWhere(byId('inpFixWhere').value),
+                G_o_columns: oCols.value,
+                btnMakeKariPlan: byId('chkKari').checked,
+                btnKariPlanToRealPlan: byId('chkKariToReal').checked,
+                G_Ikkatu_All: byId('chkIkkatu').checked
+            };
+
+            var keyset = trim(byId('inpKeysetCol').value);
+            if (keyset) p.G_KeysetCol = keyset;
+
+            var arr = [p];
+
+            // 第 2 个页签：只为验证“数组里有多个对象”时子页会不会出两个页签
+            if (byId('chkTab2').checked) {
+                arr.push({
+                    DbKey: dbKey,
+                    G_user_id: p.G_user_id,
+                    G_DB_TABLE_NAME: trim(byId('inpTable2').value) || table,
+                    G_IsNoUpd: !byId('chkTab2Rw').checked,
+                    G_pageSize: pageSize,
+                    G_scrollLoad: p.G_scrollLoad
+                });
+            }
+
+            return { arr: arr, err: '' };
+        }
+
+        /* ------------------------------------------------------------------
+         * ② 编码：三种写法
+         *   uri = ?p=<encodeURIComponent(JSON)>     ← 场景 D 标准写法
+         *   b64 = ?p=<encodeURIComponent(base64)>   ← 中文多时更短
+         *   raw = ?p=<JSON 原文>                    ← 故意不编码，用来演示 & 截断
+         * ------------------------------------------------------------------ */
+
+        /* UTF-8 文本 → base64。子页的 b64ToUtf8() 正是它的逆操作
+         * （atob → 逐字节拼 %XX → decodeURIComponent） */
+        function utf8ToB64(s) {
+            var bin = encodeURIComponent(s).replace(/%([0-9A-F]{2})/gi, function (m, h) {
+                return String.fromCharCode(parseInt(h, 16));
+            });
+            return btoa(bin);
+        }
+
+        function currentEnc() {
+            var list = document.getElementsByName('enc');
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].checked) return list[i].value;
+            }
+            return 'uri';
+        }
+
+        function buildUrl(base, arr, enc) {
+            var json = JSON.stringify(arr);
+            var val;
+            if (enc === 'b64') {
+                val = encodeURIComponent(utf8ToB64(json));
+            } else if (enc === 'raw') {
+                val = json;
+            } else {
+                val = encodeURIComponent(json);
+            }
+            var sep = (base.indexOf('?') >= 0) ? '&' : '?';
+            return base + sep + 'p=' + val;
+        }
+
+        /* URL 的字节数（每个 %XX 算 1 字节） */
+        function byteLen(s) {
+            return encodeURIComponent(String(s)).replace(/%[0-9A-Fa-f]{2}/g, 'x').length;
+        }
+
+        /* ------------------------------------------------------------------
+         * ③ 子页同款解析
+         *    以下 4 个函数照抄 CanvasSheetForTable.js（同名同逻辑），
+         *    目的是让本页的自检结果与子页的真实行为一致；
+         *    子页那边改了，这里也要跟着改。
+         * ------------------------------------------------------------------ */
+
+        function qsPick(qs, names) {
+            for (var i = 0; i < names.length; i++) {
+                var v = qs.get(names[i]);
+                if (v !== null && v !== '') return v;
+            }
+            return '';
+        }
+
+        function qsBool(qs, names, dft) {
+            var v = qsPick(qs, names);
+            if (v === '') return dft;
+            var s = String(v).toLowerCase();
+            if (s === '1' || s === 'true' || s === 'y' || s === 'yes' || s === 'on') return true;
+            if (s === '0' || s === 'false' || s === 'n' || s === 'no' || s === 'off') return false;
+            return dft;
+        }
+
+        /* base64 → UTF-8 文本（atob 只认 latin1，含中文得绕一圈） */
+        function b64ToUtf8(s) {
+            var bin = window.atob(s);
+            var e = '';
+            for (var i = 0; i < bin.length; i++) {
+                e += '%' + ('00' + bin.charCodeAt(i).toString(16)).slice(-2);
+            }
+            return decodeURIComponent(e);
+        }
+
+        /* 参数 JSON：原文 / URL 编码 / base64 三种都试（与子页一致） */
+        function tryParseParamJson(raw) {
+            if (!raw) return null;
+            var s = String(raw).replace(/^\s+|\s+$/g, '');
+            var cands = [s];
+            try { cands.push(decodeURIComponent(s)); } catch (e1) { }
+            try { cands.push(b64ToUtf8(s)); } catch (e2) { }
+            for (var i = 0; i < cands.length; i++) {
+                var t = String(cands[i] || '').replace(/^\s+|\s+$/g, '');
+                if (t.charAt(0) !== '{' && t.charAt(0) !== '[') continue;
+                try {
+                    var obj = JSON.parse(t);
+                    if (Object.prototype.toString.call(obj) === '[object Array]') {
+                        return obj.length ? obj : null;
+                    }
+                    if (obj && typeof obj === 'object') return [obj];
+                } catch (e3) { }
+            }
+            return null;
+        }
+
+        /* 把一条 URL 按子页的规则解成 MainParam 数组 */
+        function parseUrlLikeChild(url) {
+            var qs;
+            try {
+                qs = new URL(url, location.href).searchParams;
+            } catch (e) {
+                return { arr: null, reason: 'URL 本身不合法：' + (e && e.message ? e.message : e) };
+            }
+
+            var raw = qsPick(qs, ['p', 'param', 'mainParam', 'MainParam']);
+            if (!raw) {
+                return { arr: null, reason: 'URL 里没有 p / param / mainParam 参数（子页会直接进演示模式）' };
+            }
+
+            var arr = tryParseParamJson(raw);
+            if (!arr) {
+                var head = raw.length > 40 ? raw.slice(0, 40) + '…' : raw;
+                return {
+                    arr: null,
+                    reason: 'p 的值解不成 JSON 数组 / 对象（开头是「' + head + '」）。'
+                        + '最常见原因：忘了 encodeURIComponent，JSON 里的 & 把参数截断了'
+                };
+            }
+            return { arr: arr, raw: raw };
+        }
+
+        /* ------------------------------------------------------------------
+         * ④ 自检：把 URL 反解出来，和表单逐字段比
+         * ------------------------------------------------------------------ */
+        var CHECK_FIELDS = [
+            { key: 'DbKey', kind: 'text' },
+            { key: 'G_user_id', kind: 'text' },
+            { key: 'G_DB_TABLE_NAME', kind: 'text' },
+            { key: 'G_IsNoUpd', kind: 'bool' },
+            { key: 'G_pageSize', kind: 'num' },
+            { key: 'G_scrollLoad', kind: 'bool' },
+            { key: 'G_wrapText', kind: 'bool' },
+            { key: 'G_autoFitCols', kind: 'bool' },
+            { key: 'G_DelAll_DB_Data_Btn', kind: 'bool' },
+            { key: 'btnMakeKariPlan', kind: 'bool' },
+            { key: 'btnKariPlanToRealPlan', kind: 'bool' },
+            { key: 'G_Ikkatu_All', kind: 'bool' },
+            { key: 'G_KeysetCol', kind: 'text' },
+            { key: 'G_SHOW_COLS', kind: 'json' },
+            { key: 'G_FixWhere', kind: 'json' },
+            { key: 'G_o_columns', kind: 'json' }
+        ];
+
+        function showVal(v, kind) {
+            if (kind === 'json') {
+                if (v === undefined || v === null) return '（空）';
+                try { return JSON.stringify(v); } catch (e) { return String(v); }
+            }
+            if (kind === 'bool') return v ? 'true' : 'false';
+            if (v === null || v === undefined || v === '') return '（空）';
+            return String(v);
+        }
+
+        function sameVal(a, b, kind) {
+            if (kind === 'json') {
+                try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+            }
+            if (kind === 'bool') return !!a === !!b;
+            if (kind === 'num') return Number(a) === Number(b);
+            return String(a == null ? '' : a) === String(b == null ? '' : b);
+        }
+
+        function checkRow(name, va, vb, same) {
+            return '<tr class="' + (same ? 'good' : 'bad') + '">'
+                + '<td class="mono">' + esc(name) + '</td>'
+                + '<td class="mono">' + esc(va) + '</td>'
+                + '<td class="mono">' + esc(vb) + '</td>'
+                + '<td class="st">' + (same ? '✓' : '✗') + '</td>'
+                + '</tr>';
+        }
+
+        function runCheck() {
+            var tbody = byId('checkBody');
+            var sum = byId('checkSummary');
+            tbody.innerHTML = '';
+            sum.className = '';
+            sum.textContent = '';
+
+            var url = trim(byId('outUrl').value);
+            if (!url) {
+                sum.textContent = '还没有生成 URL。';
+                return;
+            }
+
+            var res = parseUrlLikeChild(url);
+            if (!res.arr) {
+                sum.className = 'bad';
+                sum.textContent = '✗ 解析失败（子页也拿不到参数）：' + res.reason;
+                return;
+            }
+
+            var form = readParams();
+            var f = (form.arr && form.arr.length) ? form.arr[0] : null;
+            var p = res.arr[0] || {};
+
+            var html = [], bad = 0, total = 0;
+
+            for (var i = 0; i < CHECK_FIELDS.length; i++) {
+                var def = CHECK_FIELDS[i];
+                var a = f ? f[def.key] : undefined;
+                var b = p[def.key];
+                var same = sameVal(a, b, def.kind);
+                total++;
+                if (!same) bad++;
+                html.push(checkRow(def.key, showVal(a, def.kind), showVal(b, def.kind), same));
+            }
+
+            // 页签数量（多页签时数组里应该有几个对象）
+            var nf = form.arr ? form.arr.length : 0;
+            var nb = res.arr.length;
+            var sameTab = (nf === nb);
+            total++;
+            if (!sameTab) bad++;
+            html.push(checkRow('（页签数）', String(nf), String(nb), sameTab));
+
+            tbody.innerHTML = html.join('');
+
+            var size = byteLen(url);
+            if (bad === 0) {
+                var good = '✓ 自检通过：' + total + ' 项全部和表单一致，URL 能被子页正确解析（共 ' + size + ' 字节）。';
+                if (form.err) good += ' 注意：表单本身有提示「' + form.err + '」。';
+                sum.className = 'good';
+                sum.textContent = good + ' 现在可以点【▶ 新窗口打开】了。';
+            } else {
+                sum.className = 'bad';
+                sum.textContent = '✗ 有 ' + bad + ' 项不一致 / 解析不完整，先按红行修正，再打开子页（否则子页的页头会提示“未取到页面参数”，进演示模式）。';
+            }
+        }
+
+        /* ------------------------------------------------------------------
+         * ⑤ 生成 URL / 打开 / 复制 / 预览
+         * ------------------------------------------------------------------ */
+        function updateMeter(url) {
+            var el = byId('meterLen'), tip = byId('meterTip');
+            if (!url) {
+                el.textContent = '长度：-';
+                el.className = '';
+                tip.className = 'dim';
+                tip.textContent = '';
+                return;
+            }
+            var n = byteLen(url);
+            el.textContent = '长度：' + n + ' 字节';
+            if (n > 2000) {
+                el.className = 'warn';
+                tip.className = 'warn';
+                tip.textContent = '超过 2000 字节 → 改用场景 F（?wait=1 + postMessage）';
+            } else if (n > 1500) {
+                el.className = '';
+                tip.className = 'dim';
+                tip.textContent = '已接近常见上限（~2KB），留意子页还能不能取到参数';
+            } else {
+                el.className = 'ok';
+                tip.className = 'dim';
+                tip.textContent = '在安全范围内';
+            }
+        }
+
+        var refreshTimer = null;
+
+        /* 输入时防抖，避免每敲一个字符就重算一遍 */
+        function scheduleRefresh() {
+            if (refreshTimer) clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(function () { refreshTimer = null; refresh(); }, 180);
+        }
+
+        function refresh(showOk) {
+            var base = trim(byId('inpBase').value);
+            if (!base) {
+                byId('outUrl').value = '';
+                updateMeter('');
+                runCheck();
+                setMsg('先填「目标页面」地址', true);
+                return;
+            }
+
+            var r = readParams();
+            if (r.err) {
+                byId('outUrl').value = '';
+                updateMeter('');
+                runCheck();
+                setMsg(r.err, true);
+                return;
+            }
+
+            var url;
+            try {
+                url = buildUrl(base, r.arr, currentEnc());
+            } catch (e) {
+                byId('outUrl').value = '';
+                updateMeter('');
+                runCheck();
+                setMsg('生成 URL 失败：' + (e && e.message ? e.message : e), true);
+                return;
+            }
+
+            byId('outUrl').value = url;
+            updateMeter(url);
+            runCheck();
+            if (showOk) setMsg('已重新生成（' + byteLen(url) + ' 字节）', false);
+        }
+
+        /* 真正的跨域调用：window.open（必须在点击事件里同步调用，否则会被拦） */
+        function openUrl() {
+            var url = trim(byId('outUrl').value);
+            if (!url) {
+                setMsg('还没有生成 URL', true);
+                return;
+            }
+            var win = null;
+            try { win = window.open(url, '_blank'); } catch (e) { win = null; }
+            if (!win) {
+                setMsg('浏览器拦了新窗口：允许本站弹出窗口，或点【复制】后粘到地址栏', true);
+                return;
+            }
+            setMsg('已在新窗口打开（' + byteLen(url) + ' 字节）', false);
+        }
+
+        function copyBySelect() {
+            var ta = byId('outUrl');
+            try {
+                ta.focus();
+                ta.select();
+                return !!document.execCommand('copy');
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function copyUrl() {
+            var url = trim(byId('outUrl').value);
+            if (!url) {
+                setMsg('还没有生成 URL', true);
+                return;
+            }
+            var done = function (ok) {
+                setMsg(ok
+                    ? '已复制到剪贴板（' + byteLen(url) + ' 字节）'
+                    : '复制失败：点一下 URL 框，Ctrl+A / Ctrl+C 手动复制', !ok);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(
+                    function () { done(true); },
+                    function () { done(copyBySelect()); }
+                );
+            } else {
+                done(copyBySelect());
+            }
+        }
+
+        /* iframe 预览：同源时最方便；跨域时子站可能发 X-Frame-Options 被拒（正常） */
+        function togglePreview(show) {
+            byId('previewWrap').style.display = show ? 'block' : 'none';
+            byId('btnClosePreview').style.display = show ? 'inline-block' : 'none';
+            byId('btnPreview').style.display = show ? 'none' : 'inline-block';
+
+            var frame = byId('previewFrame');
+            if (!show) {
+                frame.src = 'about:blank';
+                return;
+            }
+
+            var url = trim(byId('outUrl').value);
+            if (!url) {
+                setMsg('还没有生成 URL', true);
+                return;
+            }
+
+            var same = false;
+            try { same = (new URL(url, location.href).origin === location.origin); } catch (e) { same = false; }
+
+            if (same) {
+                setMsg('iframe 预览中（同源）：子页的页头应显示表名 + 行数', false);
+            } else {
+                setMsg('跨域地址已放进 iframe：若子站设了 X-Frame-Options 会显示被拒绝（正常），请改用【▶ 新窗口打开】', true);
+            }
+
+            // _t 防缓存：保证每次点预览都是新的一轮取数
+            frame.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_t=' + Date.now();
+        }
+
+        /* 第 2 页签那几个控件只有勾选后才可用 */
+        function syncTab2() {
+            var on = byId('chkTab2').checked;
+            byId('inpTable2').disabled = !on;
+            byId('chkTab2Rw').disabled = !on;
+            byId('chkTab2Rw').parentNode.style.opacity = on ? '1' : '.6';
+        }
+
+        function onParamChanged() {
+            syncTab2();
+            scheduleRefresh();
+        }
+
+        function bindEvents() {
+            // 目标地址
+            byId('inpBase').addEventListener('input', scheduleRefresh);
+
+            byId('btnBaseHere').addEventListener('click', function () {
+                byId('inpBase').value = baseHere();
+                refresh(true);
+                setMsg('已填成本页所在站点（同源测试，先把跨域因素排除掉）', false);
+            });
+
+            byId('btnBase39').addEventListener('click', function () {
+                byId('inpBase').value = HOST_39;
+                refresh(true);
+                setMsg('已填成 10.160.200.39（不同域名/端口 → 真正的跨域测试）', false);
+            });
+
+            byId('btnBaseFile').addEventListener('click', function () {
+                byId('inpBase').value = 'CanvasSheetForTable.html';
+                refresh(true);
+                setMsg('已改成相对路径：本页与子页同目录时可用，file:// 双击打开也能用', false);
+            });
+
+            // 参数输入
+            var textIds = ['inpDbKey', 'inpTable', 'inpUser', 'inpKeysetCol',
+                'inpShowCols', 'inpFixWhere', 'inpOCols', 'inpTable2'];
+            for (var i = 0; i < textIds.length; i++) {
+                byId(textIds[i]).addEventListener('input', scheduleRefresh);
+            }
+
+            var selIds = ['selMode', 'selPageSize'];
+            for (var j = 0; j < selIds.length; j++) {
+                byId(selIds[j]).addEventListener('change', scheduleRefresh);
+            }
+
+            var chkIds = ['chkScrollLoad', 'chkWrapText', 'chkAutoFitCols', 'chkDelAll',
+                'chkKari', 'chkKariToReal', 'chkIkkatu', 'chkTab2', 'chkTab2Rw'];
+            for (var k = 0; k < chkIds.length; k++) {
+                byId(chkIds[k]).addEventListener('change', onParamChanged);
+            }
+
+            // 编码方式
+            var encs = document.getElementsByName('enc');
+            for (var m = 0; m < encs.length; m++) {
+                encs[m].addEventListener('change', function () { refresh(true); });
+            }
+
+            // 手动改 URL：只重算长度 + 自检，不覆盖用户输入
+            byId('outUrl').addEventListener('input', function () {
+                var v = trim(byId('outUrl').value);
+                updateMeter(v);
+                runCheck();
+            });
+
+            byId('btnGen').addEventListener('click', function () { refresh(true); });
+            byId('btnOpen').addEventListener('click', openUrl);
+            byId('btnOpen2').addEventListener('click', openUrl);
+            byId('btnCopy').addEventListener('click', copyUrl);
+            byId('btnCopy2').addEventListener('click', copyUrl);
+            byId('btnCheck').addEventListener('click', function () { runCheck(); setMsg('已重新自检', false); });
+            byId('btnPreview').addEventListener('click', function () { togglePreview(true); });
+            byId('btnClosePreview').addEventListener('click', function () { togglePreview(false); });
+        }
+
+        function init() {
+            byId('inpBase').value = baseHere();
+            bindEvents();
+            syncTab2();
+            refresh();
+            setMsg('默认是本页同站点的地址；点【10.160.200.39】换成真正的跨域地址', false);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>

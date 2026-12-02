@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>生产线主数据（Canvas 版）</title>
+
+    <!-- Canvas 表格引擎（纯像素绘制，不依赖 Cmsdn_Sheet.js / jQuery） -->
+    <script src="Cmsdn_CanvasSheet.js?ver=1.030"></script>
+    <!-- 本页脚本 -->
+    <script src="GKL_LINE_Canvas.js?ver=1.000"></script>
+
+    <link rel="stylesheet" media="all" href="Cmsdn_CanvasSheet.css?ver=1.010" />
+    <link rel="stylesheet" media="all" href="GKL_LINE_Canvas.css?ver=1.000" />
+</head>
+<body>
+
+    <!-- ① 页头：与 GKL_LINE.aspx 的 .banner 一致（生产线 DWP2.0 / 用户 / 生产线） -->
+    <div class="banner">
+        生产线 DWP2.0
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 用户:
+        <input type="text" id="tbxUserId" class="banner_ipt" disabled="disabled" />
+        生产线:
+        <input type="text" id="tbxLineCd" class="banner_ipt" disabled="disabled" />
+        <span id="msg" class="banner_msg"></span>
+    </div>
+    <hr />
+
+    <!-- ② 工具条：更新 / 登録 / 削除（对应 aspx 的 btnUpdate / btnInsert / btnDelete） -->
+    <div class="gkl_toolbar">
+        <input type="button" id="btnUpdate" value="更新" class="gkl_btn jq_upd" title="把录入行的内容写回数据库（按生产线CD 定位）" />
+        <input type="button" id="btnInsert" value="登録" class="gkl_btn jq_ins" title="把录入行的内容作为新记录插入" />
+        <input type="button" id="btnDelete" value="削除" class="gkl_btn jq_del" title="按生产线CD 删除这条记录" />
+        <span class="gkl_note">*图片登录更新的时候，如果不选择图片，那么这个图片项目就不更新</span>
+    </div>
+
+    <!-- ③ 录入行：对应 aspx 的 #divGvwTitle 里 .ms_input 的【第一行】
+             输入顺序与原页一致：line_cd / line_name / department_cd / cj_suu / qianTxt + 4 张印章
+             印章按标题行的语义排：起案(qian) → 确认(queren) → 审查(shencha) → 承认(chengren)
+             （原 aspx 录入行的 Image 顺序是 qian/chengren/shencha/queren，与标题行错位，
+               那是原页的排版笔误；Canvas 版按标题语义排，GridView 原顺序本来就是对的）
+
+             ★ 原 aspx 这个表格的【第二行】才是标题行（#82a5ca / 居中 / 加粗 / 16px）。
+               Canvas 版把标题交给 CanvasSheet 的表头去画（_paintHeader），不再用 HTML：
+                 · 表头和数据行共用同一套列偏移 → 标题列宽永远等于数据列宽；原页靠
+                   <table> 自动撑宽，标题行和 GridView 的列宽其实是错位的
+                 · 底色 / 字号照原页：#82a5ca + 16px 加粗 + 居中，见 GKL_LINE_Canvas.js 的 ensureSheet()
+               所以下面每个 td 的 width 必须和 COLUMNS 里的 width 逐一相等，
+               否则录入框和下面的 canvas 表头会错位。 -->
+    <div id="divGvwTitle" class="jq_title_div">
+        <table class="ms_input">
+            <tr>
+                <td style="width: 100px;">
+                    <input type="text" id="tbxline_cd" maxlength="10" class="gkl_ipt" style="width: 94px; background-color: #FFAA00;" />
+                </td>
+                <td style="width: 200px;">
+                    <input type="text" id="tbxline_name" maxlength="20" class="gkl_ipt" style="width: 194px; background-color: #FFAA00;" />
+                </td>
+                <td style="width: 60px;">
+                    <input type="text" id="tbxdepartment_cd" maxlength="1" class="gkl_ipt" style="width: 54px;" />
+                </td>
+                <td style="width: 84px;">
+                    <input type="text" id="tbxcj_suu" maxlength="50" class="gkl_ipt" style="width: 78px;" />
+                </td>
+                <td style="width: 90px;">
+                    <input type="text" id="tbxqianTxt" maxlength="50" class="gkl_ipt" style="width: 84px;" />
+                </td>
+                <!-- 印章：双击画布 = 选图（和原页 $("#tbxqian").dblclick → $("#flqian").click() 一样） -->
+                <td style="width: 60px;">
+                    <canvas id="cvseal_qian" class="gkl_seal" width="80" height="80" title="双击选择【起案】印章图片"></canvas>
+                </td>
+                <td style="width: 60px;">
+                    <canvas id="cvseal_queren" class="gkl_seal" width="80" height="80" title="双击选择【确认】印章图片"></canvas>
+                </td>
+                <td style="width: 60px;">
+                    <canvas id="cvseal_shencha" class="gkl_seal" width="80" height="80" title="双击选择【审查】印章图片"></canvas>
+                </td>
+                <td style="width: 60px;">
+                    <canvas id="cvseal_chengren" class="gkl_seal" width="80" height="80" title="双击选择【承认】印章图片"></canvas>
+                </td>
+                <!-- 后面 4 列（更新者 / 更新日 / 登录者 / 登录日）原页录入行就是空的，只占位对齐 -->
+                <td style="width: 90px;"></td>
+                <td style="width: 150px;"></td>
+                <td style="width: 90px;"></td>
+                <td style="width: 160px;"></td>
+            </tr>
+            <!-- 原 aspx 这里是标题行 <tr class="ms_title">（#82a5ca / 居中 / 加粗 16px）。
+                 Canvas 版已删除，改由 gridCanvas 的表头绘制 → 见 GKL_LINE_Canvas.js 的 ensureSheet()。
+                 删掉它的好处：标题列宽 == 数据列宽（同一套 _colOffsets），不会再像原页那样
+                 因为 <table> 自动撑宽而和 GridView 列宽对不齐。 -->
+        </table>
+    </div>
+
+    <!-- ④ Canvas 网格：对应 aspx 的 #divGvw + GridView gvMs（13 列，4 个图片列） -->
+    <div id="divGvw" class="jq_ms_div">
+        <div id="canvasSheetHost" class="gkl_sheet_host"></div>
+    </div>
+
+    <!-- ⑤ 4 个隐藏的选图控件：对应 aspx 的 flqian / flchengren / flshencha / flqueren -->
+    <input type="file" id="flqian" class="gkl_file" accept="image/*" />
+    <input type="file" id="flqueren" class="gkl_file" accept="image/*" />
+    <input type="file" id="flshencha" class="gkl_file" accept="image/*" />
+    <input type="file" id="flchengren" class="gkl_file" accept="image/*" />
+
+    <!-- ⑥ 图片放大预览（网格里双击图片列时用） -->
+    <div id="imgPreviewMask" class="gkl_preview_mask">
+        <div class="gkl_preview_box">
+            <div class="gkl_preview_bar">
+                <span id="imgPreviewTitle">预览</span>
+                <input type="button" id="imgPreviewClose" value="关闭" />
+            </div>
+            <div class="gkl_preview_body"><canvas id="imgPreviewCanvas"></canvas></div>
+        </div>
+    </div>
+
+</body>
+</html>

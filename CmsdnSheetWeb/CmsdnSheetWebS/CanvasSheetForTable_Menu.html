@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CanvasSheetForTable 调用页（父页）</title>
+    <!--
+      调用页（父页）—— 与 SheetDemoForTable_Menu.html 同构，只是子页换成 Canvas 版：
+        打开本页 → 自动组装 MainParam（DbKey / 表名 / 页大小 …）
+                 → 写 sessionStorage[guid] + window.ParentMenuMainParam
+                 → 在下方 iframe 里加载 CanvasSheetForTable.html?guid=xxx
+        表名下拉 → 按当前 DbKey 调 WebService_MsSqlserver.asmx/GetTableList 现查该库的表 / 视图，
+                   换 DbKey 自动刷新（同一个 DbKey 只查一次）；拉不到就沿用下面写死的那几项。
+
+      目标连接（由服务端按 DbKey 解析，前端不接触密码）：
+        DbKey = ZX_CHK_2SY  →  Data Source=10.160.200.39; Initial Catalog=ZX_CHK_2SYS;
+                                Persist Security Info=True; User ID=sa; Password=****;
+      目标表：m_templete
+      ⚠ 必须通过 IIS / Visual Studio 以 http:// 方式访问，不能直接双击（file://）；
+        子页需要和 WebService_MsSqlserver.asmx 同站点才能取到数据。
+      ⚙ 想不连后端只看 canvas 效果：点【演示模式】按钮（子页自动生成 1200 行演示数据）。
+    -->
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: "Microsoft YaHei", "Meiryo", sans-serif;
+            font-size: 13px;
+            color: #333;
+            background: #eef1f5;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ---------- 上部：参数区 ---------- */
+        header.launcher {
+            flex: 0 0 auto;
+            padding: 8px 12px 6px 12px;
+            background: linear-gradient(#fdfdfd, #e7ecf2);
+            border-bottom: 2px solid #98c46b;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+        }
+
+        .launcher .line {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 3px 0;
+        }
+
+        .launcher .title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #2c4a1a;
+        }
+
+        .launcher .badge {
+            font-size: 11px;
+            font-weight: normal;
+            color: #fff;
+            background: #6a9b2f;
+            border-radius: 9px;
+            padding: 1px 8px;
+        }
+
+        .launcher label {
+            white-space: nowrap;
+        }
+
+        .launcher label.chk {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+
+        .launcher input[type=text],
+        .launcher select {
+            font-size: 13px;
+            height: 24px;
+            border: 1px solid #b3bcc6;
+            border-radius: 3px;
+            padding: 0 4px;
+            background: #fff;
+        }
+
+        .launcher input[type=text]:focus,
+        .launcher select:focus {
+            outline: 2px solid #a8d162;
+        }
+
+        .launcher button {
+            font-size: 13px;
+            height: 26px;
+            padding: 0 12px;
+            cursor: pointer;
+            border: 1px solid #9aa7b4;
+            border-radius: 3px;
+            background: linear-gradient(#ffffff, #dfe6ee);
+        }
+
+        .launcher button:hover {
+            background: linear-gradient(#ffffff, #cfdae6);
+        }
+
+        .launcher button.primary {
+            color: #fff;
+            font-weight: bold;
+            border-color: #5b8f22;
+            background: linear-gradient(#8cc63f, #6a9b2f);
+        }
+
+        .launcher button.primary:hover {
+            background: linear-gradient(#9ad24d, #78a937);
+        }
+
+        .launcher .conn {
+            color: #555;
+            font-size: 12px;
+        }
+
+        .launcher code {
+            background: #fff;
+            border: 1px solid #d5dbe2;
+            border-radius: 3px;
+            padding: 1px 5px;
+            color: #1a4f8a;
+            word-break: break-all;
+        }
+
+        .msg {
+            margin-left: auto;
+            font-size: 12px;
+            max-width: 46vw;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .msg.ok {
+            color: #2c6e0f;
+        }
+
+        .msg.err {
+            color: #b3251c;
+            font-weight: bold;
+        }
+
+        /* ---------- 下部：子页预览 ---------- */
+        main.preview {
+            flex: 1 1 auto;
+            min-height: 0;
+            background: #fff;
+        }
+
+        main.preview iframe {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="launcher">
+        <div class="line">
+            <span class="title">CanvasSheetForTable 调用页</span>
+            <span class="badge">父页 / 菜单页</span>
+            <span id="msg" class="msg"></span>
+        </div>
+
+        <div class="line">
+            <label title="服务端 GetConn 里已登记的连接键；要别的键就选【其它（自定义）】">DbKey
+                <select id="inpDbKey" style="max-width:290px;">
+                    <option value="ZX_CHK_2SY" selected>ZX_CHK_2SY（简写 → ZX_CHK_2SYS @39）</option>
+                    <option value="ZX_CHK_2SYS_39">ZX_CHK_2SYS_39（标准 → ZX_CHK_2SYS @39）</option>
+                    <option value="ZX_CHK_39">ZX_CHK_39（ZX_CHK @39）</option>
+                    <option value="ZX_CHK_114">ZX_CHK_114（ZX_CHK @114）</option>
+                    <option value="ACHKDB_39">ACHKDB_39（ACHKDB @39）</option>
+                    <option value="RW_CHK_39">RW_CHK_39（RW_CHK_NEW @39）</option>
+                    <option value="RW_CHK_114">RW_CHK_114（RW_CHK_NEW @114）</option>
+                    <option value="GKL_CHK_39">GKL_CHK_39（GKL @39）</option>
+                    <option value="GKL_CHK_114">GKL_CHK_114（GKL @114）</option>
+                    <option value="GKL2_CHK_45">GKL2_CHK_45（GKL @45）</option>
+                    <option value="PZ_CHK_39">PZ_CHK_39（PZ_CHK @39）</option>
+                    <option value="GN_CHK_39">GN_CHK_39（GN_CHK @39）</option>
+                    <option value="GN_CHK_114">GN_CHK_114（GN_CHK @114）</option>
+                    <option value="sapfront_if_cooperation_39">sapfront_if_cooperation_39（@39）</option>
+                    <option value="VVLABSLWRKWOYPR">VVLABSLWRKWOYPR（本机实例 / ZX_CHK）</option>
+                    <option value="WIN-20240915IDC">WIN-20240915IDC（本机实例 / ZX_CHK）</option>
+                    <option value="__custom__">其它（自定义）…</option>
+                </select>
+                <input type="text" id="inpDbKeyCustom" value="" size="22"
+                       placeholder="输入 DbKey" style="display:none;" title="选了【其它（自定义）】时用这里输入的连接键（服务端 GetConn 必须已登记）" />
+            </label>
+            <label title="下拉内容由服务端 GetTableList 按当前 DbKey 动态刷新（换库会自动换成该库的表）；要别的表就选【其它（自定义）】再在右边输入表名">
+                表名
+                <select id="inpTable" style="max-width:290px;">
+                    <option value="m_templete" selected>m_templete（模板主表）</option>
+                    <option value="m_templete2">m_templete2（模板副表）</option>
+                    <option value="m_line">m_line（LINE 主表）</option>
+                    <option value="m_temp">m_temp（临时表）</option>
+                    <option value="t_check">t_check（检查表）</option>
+                    <option value="__custom__">其它（自定义）…</option>
+                </select>
+                <input type="text" id="inpTableCustom" value="" size="16"
+                       placeholder="输入表名" style="display:none;" title="选了【其它（自定义）】时用这里输入的表名" />
+            </label>
+            <label>每批
+                <select id="selPageSize">
+                    <option>0</option>
+                    <option>30</option>
+                    <option selected>500</option>
+                    <option>200</option>
+                    <option>500</option>
+                    <option>1000</option>
+                    <option>2000</option>
+                </select>
+            </label>
+            <label>模式
+                <select id="selMode">
+                    <option value="ro" selected>只读</option>
+                    <option value="rw">可编辑</option>
+                </select>
+            </label>
+            <label>登录者
+                <input type="text" id="inpUserId" value="999999" size="8" />
+            </label>
+        </div>
+
+        <div class="line">
+            <label class="chk" title="滚到接近底部自动接下一批（Google 表格的体验）">
+                <input type="checkbox" id="chkScrollLoad" checked /> 滚动加载
+            </label>
+            <label class="chk" title="内容比列宽长时自动换行并把行撑高（取消则一行显示，超出用 … 截断）">
+                <input type="checkbox" id="chkWrapText" checked /> 自动换行
+            </label>
+            <label class="chk" title="第一次装载数据后按内容算一次列宽（G_o_columns 指定宽度的列不动）">
+                <input type="checkbox" id="chkAutoFitCols" checked /> 列宽自适应
+            </label>
+            <label class="chk"><input type="checkbox" id="chkDelAll" /> 显示【删除全表数据】</label>
+            <label class="chk"><input type="checkbox" id="chkKari" /> 显示【制作假计划】</label>
+            <label class="chk"><input type="checkbox" id="chkKariToReal" /> 显示【假计划导入到真计划】</label>
+            <label class="chk"><input type="checkbox" id="chkIkkatu" /> 显示【一括➡假计划➡真计划】</label>
+        </div>
+
+        <div class="line">
+            <label>显示列（逗号分隔，空=全部）
+                <input type="text" id="inpShowCols" value="" size="30" placeholder="temp_id,kbn,hinmei" />
+            </label>
+            <label>固定条件（name=值;…；% 通配、'' 为空）
+                <input type="text" id="inpFixWhere" value="" size="30" placeholder="status=1;kbn=01  或  hinmei=%A%" />
+            </label>
+
+            <button type="button" id="btnReload" class="primary">重新加载</button>
+            <button type="button" id="btnOpen">新窗口打开</button>
+            <button type="button" id="btnDemo">演示模式</button>
+            <button type="button" id="btnClearCache">清理参数缓存</button>
+        </div>
+
+        <div class="line conn">
+            <span>目标连接（服务端按 DbKey 解析，密码不出后端）：</span>
+            <code id="lblConn">ZX_CHK_2SY → 10.160.200.39 / ZX_CHK_2SYS</code>
+            <span>目标表：</span><code id="lblTable">m_templete</code>
+        </div>
+    </header>
+
+    <main class="preview">
+        <iframe id="previewFrame" title="CanvasSheetForTable" src="about:blank"></iframe>
+    </main>
+
+    <script src="CanvasSheetForTable_Menu.js?ver=1.014"></script>
+
+</body>
+</html>

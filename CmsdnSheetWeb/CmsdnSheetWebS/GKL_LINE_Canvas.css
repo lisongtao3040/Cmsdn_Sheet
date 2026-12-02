@@ -1,0 +1,277 @@
+@charset "utf-8";
+/* ==================================================================
+ * GKL_LINE_Canvas.css —— 生产线主数据（Canvas 版）样式
+ *
+ *   目标：视觉上 1:1 贴近 GKL_LINE.aspx（banner 的橙金渐变、录入行的
+ *   凹陷输入框、表头 #82a5ca 底色、30px 行高、1px 黑框），
+ *   但表格本体由 Cmsdn_CanvasSheet.js 画在 <canvas> 上，
+ *   所以这里只负责「画布外面」那些 HTML 部分。
+ *
+ *   原 aspx 引的是 tmp.css 里的 .ms_input / .jq_ms / .jq_title_div，
+ *   这里把用到的那几条原样搬过来（并加 gkl_ 前缀的补充样式），
+ *   这样本页不依赖 tmp.css，也能单独看。
+ * ================================================================== */
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    /* 原 aspx 用 tmp.css 的 body 背景（横幅纹理），没有这张图也不影响使用 */
+    background: #fff url(IMG/banner.png) no-repeat;
+    color: #333;
+    font-size: .95em;
+    font-family: Segoe UI, Verdana, Helvetica, Sans-Serif;
+    min-width: 1180px;
+}
+
+/* ---------------- ① 页头（.banner，照抄 aspx 的内联样式） ---------------- */
+
+.banner {
+    background: radial-gradient(circle, #fece34, #d8a605);
+    padding-left: 10px;
+    font-size: 20px;
+    min-width: 40px;
+    height: 40px;
+    line-height: 40px;
+    font-weight: 800;
+    color: #111;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.banner_ipt {
+    height: 22px;
+    font-size: 13px;
+    width: 120px;
+    border: 2px inset #000;
+    background: #f0f0f0;
+    color: #111;
+    vertical-align: middle;
+}
+
+.banner_msg {
+    margin-left: 16px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.banner_msg.is_err {
+    color: #c00;
+}
+
+.banner_msg.is_ok {
+    color: #060;
+}
+
+/* 警告（图片列降级提交等）：能看出来「成功了但不是原样」 */
+.banner_msg.is_warn {
+    color: #b35c00;
+}
+
+hr {
+    border: 0;
+    border-top: 1px solid #999;
+    margin: 0;
+}
+
+/* ---------------- ② 工具条 ---------------- */
+
+.gkl_toolbar {
+    padding: 4px 0 4px 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.gkl_btn {
+    height: 28px;
+    min-width: 76px;
+    font-size: 13px;
+    border: 1px solid #787878;
+    background: #e9e9e9;
+    cursor: pointer;
+    border-radius: 2px;
+}
+
+.gkl_btn:hover {
+    background: #fff;
+    color: #000;
+}
+
+.gkl_btn:disabled {
+    color: #999;
+    cursor: default;
+    background: #f2f2f2;
+}
+
+.gkl_note {
+    font-size: 12px;
+    color: #666;
+}
+
+/* ---------------- ③ 录入行（aspx 的 .jq_title_div + .ms_input） ---------------- */
+
+.jq_title_div,
+.jq_ms_div {
+    padding-left: 4px;
+}
+
+#divGvwTitle {
+    /* 不裁也不内滚：视口比表格窄时让整个页面横向滚动。
+       若这里用 overflow:hidden / auto，录入行会自己滚一套，就和 canvas 表头错位了。 */
+    overflow: visible;
+    margin-left: 0;
+    /* 原页写死 1170px（为 1150 的 GridView 让位）；canvas 版表格宽度由 .ms_input
+       自己定（1266 = 13 列 1264 + 边框），这里不用再卡死，否则宽屏下会和网格错位 */
+    width: auto;
+    margin-top: 0;
+    border-collapse: collapse;
+    border-top: 2px solid #000;
+}
+
+.ms_input {
+    margin-top: -1px;
+    /* 13 列的宽度和 = 1264（必须与 GKL_LINE_Canvas.js 的 COLUMNS 逐一相等）+ 2 左右边框。
+       table-layout: fixed 让每个 td 的 width 严格生效 —— 录入框才能和下面的 canvas 表头
+       逐列对齐（默认 auto 布局下浏览器会按内容微调列宽）。 */
+    width: 1266px;
+    table-layout: fixed;
+    border: 1px solid #eee;
+    border-collapse: collapse;
+    border-spacing: 0;
+}
+
+.ms_input tr {
+    height: 30px;
+}
+
+.ms_input td {
+    padding: 1px;
+    border: 1px solid #000;
+    font-size: .9em;
+    /* 必须在 border-box 下算宽度：table-layout:fixed 时 td 的 width 默认指内容宽，
+     * 再加上 padding 1px + border 1px 就变成 104px，13 列累计会偏 50 多像素。
+     * border-box 后 td 实际占位 == 声明的 width == COLUMNS 的 width，和 canvas 列严格对齐。 */
+    box-sizing: border-box;
+}
+
+.ms_input input {
+    border: 2px inset #000;
+    font-size: 11px;
+    margin: 0 auto;
+    height: 30px;
+    padding: 2px;
+    box-sizing: border-box;
+}
+
+/* 标题行不再用 HTML 画：原 aspx 的 <tr class="ms_title"> 已删除，
+   改由 CanvasSheet 的表头绘制（#82a5ca 底 + 16px 加粗 + 居中），
+   见 GKL_LINE_Canvas.js 的 ensureSheet() 里 headerHeight / headerFontSize / theme。
+   这样标题列宽 == 数据列宽（同一套列偏移），不会像原页那样和 GridView 对不齐。 */
+
+/* 印章画布：显示 40×40（内部 80×80，高分屏更清楚），和原页 asp:Image 40px 一致 */
+.gkl_seal {
+    width: 40px;
+    height: 40px;
+    display: block;
+    margin: 0 auto;
+    border: 1px dashed #bbb;
+    background: #fff;
+    cursor: pointer;
+    image-rendering: auto;
+}
+
+.gkl_seal:hover {
+    border-color: #1a73e8;
+}
+
+/* ---------------- ④ Canvas 网格容器 ---------------- */
+
+#divGvw {
+    /* 同 #divGvwTitle：不裁不内滚，视口窄就整页横向滚动，录入行 / 表头 / 数据行永远同步 */
+    overflow: visible;
+    margin-left: 0;
+    width: auto;
+    margin-top: 0;
+    border-collapse: collapse;
+}
+
+/* 引擎按这个容器的实际尺寸铺 canvas，必须有确定高度。
+ * 宽度 = COLUMNS 合计 1264
+ *        + 12（预留纵向滚动条，免得出现横向滚动条把表头挤偏、和录入行错位）
+ *        + 2（左右边框，box-sizing: border-box）
+ * 没有纵向滚动条时右侧会空出 12px 白边，肉眼无感，但保证列永远对得齐。 */
+.gkl_sheet_host {
+    width: 1278px;
+    height: calc(100vh - 240px);
+    min-height: 160px;
+    border: 1px solid #000;
+    border-top: 0;
+    box-sizing: border-box;
+    background: #fff;
+}
+
+/* ---------------- ⑤ 隐藏的 file input（原页是 display:none 的 div 包着） ---------------- */
+
+.gkl_file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    left: -9999px;
+    top: 0;
+}
+
+/* ---------------- ⑥ 图片放大预览 ---------------- */
+
+.gkl_preview_mask {
+    display: none;
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, .55);
+    z-index: 9000;
+}
+
+.gkl_preview_mask.is_open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gkl_preview_box {
+    background: #fff;
+    border: 1px solid #333;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+    max-width: 90vw;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.gkl_preview_bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 8px;
+    background: #82a5ca;
+    color: #111;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.gkl_preview_body {
+    padding: 8px;
+    overflow: auto;
+}
+
+#imgPreviewCanvas {
+    display: block;
+    background: #fff;
+}
